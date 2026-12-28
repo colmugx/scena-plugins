@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "plugins": {
+    "official.activity-calendar": {
+      "version": "1.0.0",
+      "files": {
+        "manifest.json": "956388b61094af8c5a981dfd4f7a61cc9e09035fad22ec74969cf554fa299cfa",
+        "index.js": "186728b68ea4659c731c3642213b8ec6b4523b3c5b8d00e0b44014bdd30d0672"
+      }
+    }
+  }
+}
