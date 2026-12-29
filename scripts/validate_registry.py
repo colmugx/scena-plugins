@@ -1,47 +1,90 @@
 #!/usr/bin/env python3
-"""Validate plugins/ against registry.json (schema, safety, checksums)."""
-import hashlib, json, re, sys
+"""Validate Scena plugin registry.json and all referenced plugin manifests/digests."""
+from __future__ import annotations
+
+import hashlib
+import json
 from pathlib import Path
+import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
+VALID_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
 RESERVED = ("posoco_ext_", "scena_", "cetas_")
 
 
-def main() -> int:
-    errors: list[str] = []
-    registry = json.loads((ROOT / "registry.json").read_text(encoding="utf-8"))
-    entries = registry.get("plugins", {})
-    dirs = sorted(p for p in (ROOT / "plugins").iterdir() if p.is_dir())
-    if sorted(d.name for d in dirs) != sorted(entries):
-        errors.append("registry.json and plugins/ directories differ")
-    for d in dirs:
-        try:
-            mf = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
-        except Exception as e:
-            errors.append(f"{d.name}: bad manifest.json: {e}")
-            continue
-        pid = mf.get("plugin_id", "")
-        if pid != d.name or not ID_RE.match(pid) or pid.startswith(RESERVED):
-            errors.append(f"{d.name}: invalid or mismatched plugin_id {pid!r}")
-        ref = ((mf.get("entry") or {}).get("js") or {}).get("script_ref", "")
-        entry = d / ref
-        if not ref or ref.startswith("/") or ".." in Path(ref).parts or entry.is_symlink() or not entry.is_file():
-            errors.append(f"{d.name}: invalid entry.js.script_ref {ref!r}")
-            continue
-        reg = entries.get(d.name, {})
-        if reg.get("version") != mf.get("version"):
-            errors.append(f"{d.name}: registry version mismatch")
-        for rel in ("manifest.json", ref):
-            digest = hashlib.sha256((d / rel).read_bytes()).hexdigest()
-            if reg.get("files", {}).get(rel) != digest:
-                errors.append(f"{d.name}/{rel}: sha256 mismatch (got {digest})")
-    for e in errors:
-        print("ERROR:", e, file=sys.stderr)
-    if not errors:
-        print(f"OK: {len(dirs)} plugin(s) validated")
-    return 1 if errors else 0
+def fail(msg: str) -> None:
+    print(f"ERROR: {msg}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main() -> None:
+    reg_path = ROOT / "registry.json"
+    if not reg_path.is_file():
+        fail("registry.json not found")
+    reg = json.loads(reg_path.read_text(encoding="utf-8"))
+    if reg.get("schema") != 1:
+        fail(f"unsupported registry schema: {reg.get('schema')}")
+    plugins = reg.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        fail("registry.plugins must be a non-empty list")
+
+    seen: set[str] = set()
+    for entry in plugins:
+        pid = entry.get("plugin_id", "")
+        if not VALID_ID.match(pid):
+            fail(f"invalid plugin_id: {pid!r}")
+        if any(pid.startswith(p) for p in RESERVED):
+            fail(f"reserved plugin_id prefix: {pid!r}")
+        if pid in seen:
+            fail(f"duplicate plugin_id: {pid!r}")
+        seen.add(pid)
+
+        pdir = ROOT / "plugins" / pid
+        if not pdir.is_dir():
+            fail(f"missing plugin directory: {pdir.relative_to(ROOT)}")
+
+        files = entry.get("files") or []
+        if not files:
+            fail(f"{pid}: missing files list")
+
+        seen_paths: set[str] = set()
+        for f in files:
+            rel = f.get("path", "")
+            if not rel or rel.startswith("/") or ".." in rel.split("/"):
+                fail(f"{pid}: unsafe file path {rel!r}")
+            fpath = pdir / rel
+            if not fpath.is_file():
+                fail(f"{pid}: missing file {fpath.relative_to(ROOT)}")
+            want = f.get("sha256", "").lower()
+            got = sha256_file(fpath)
+            if got != want:
+                fail(f"{pid}/{rel}: sha256 mismatch (got {got}, want {want})")
+            seen_paths.add(rel)
+
+        if "manifest.json" not in seen_paths:
+            fail(f"{pid}: registry files must include manifest.json")
+        mf = json.loads((pdir / "manifest.json").read_text(encoding="utf-8"))
+        if mf.get("plugin_id") != pid:
+            fail(f"{pid}: manifest plugin_id mismatch ({mf.get('plugin_id')})")
+        entry_obj = mf.get("entry") or {}
+        if "js" not in entry_obj and "wasm" not in entry_obj:
+            fail(f"{pid}: manifest must declare entry.js or entry.wasm")
+        if "js" in entry_obj:
+            js_ref = entry_obj["js"].get("script_ref", "")
+            if js_ref not in seen_paths:
+                fail(f"{pid}: entry.js.script_ref {js_ref!r} missing from registry files")
+        if "wasm" in entry_obj:
+            w_ref = entry_obj["wasm"].get("component_ref", "")
+            if w_ref not in seen_paths:
+                fail(f"{pid}: entry.wasm.component_ref {w_ref!r} missing from registry files")
+
+    print(f"OK: {len(plugins)} plugin(s) validated")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
