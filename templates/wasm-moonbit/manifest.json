@@ -1,0 +1,22 @@
+{
+  "plugin_id": "community.wasm-hello",
+  "name": "Wasm Hello (MoonBit)",
+  "version": "0.1.0",
+  "author": "your-name",
+  "description": "Minimal MoonBit WebAssembly plugin targeting fuwabox WAMR (opcodes 70/71) with Baskit-style ADT builders.",
+  "entry": {
+    "wasm": {
+      "component_ref": "plugin.wasm",
+      "export_name": "_start"
+    }
+  },
+  "contributes": {
+    "slots": [
+      {
+        "surface": "welcome_quickbar",
+        "key": "wasm_hello",
+        "title": "Wasm Hello"
+      }
+    ]
+  }
+}
