@@ -1,0 +1,9 @@
+{
+  "name": "scena-ts-plugin-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/index.tsx --outfile index.js --format=esm --target=browser --minify"
+  }
+}
