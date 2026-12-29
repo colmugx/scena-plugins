@@ -1,9 +1,8 @@
 /**
- * official.activity-calendar (Scena Official Plugin)
+ * official.activity-calendar v2.1.0 (Scena Official Plugin)
  *
- * Renders a display-only GitHub-style daily token consumption heatmap inside
- * `welcome_quickbar` using `scena_ui:tree@1` Flex layout and Baskit semantic
- * tokens. Strictly read-only: zero hyperlinks, zero click navigation.
+ * Display-only GitHub-style daily token consumption heatmap using `scena_ui:tree@1`
+ * Flex layout and Baskit semantic tokens. Zero hyperlinks, zero click navigation.
  */
 
 interface DailyTokenEntry {
@@ -16,6 +15,10 @@ interface PluginInput {
   title?: string;
   unit?: string;
   days?: DailyTokenEntry[];
+  settings?: {
+    show_header?: boolean;
+    show_badge?: boolean;
+  };
 }
 
 function formatCompact(n: number): string {
@@ -29,7 +32,6 @@ export function render(input: PluginInput) {
   let total = 0;
   let activeDays = 0;
   const cells: Array<{ day: number; value: number }> = [];
-
   for (const entry of days) {
     if (entry && entry.day > 0 && entry.tokens > 0) {
       cells.push({ day: entry.day, value: entry.tokens });
@@ -40,6 +42,48 @@ export function render(input: PluginInput) {
 
   const title = input?.title || "Token Activity";
   const unit = input?.unit || "tokens";
+  const showHeader = input?.settings?.show_header !== false;
+  const showBadge = input?.settings?.show_badge !== false;
+
+  const children: Array<Record<string, unknown>> = [];
+  if (showHeader) {
+    const headerChildren: Array<Record<string, unknown>> = [
+      {
+        type: "text",
+        text: title,
+        style: { text_role: "label", font_weight: "semibold", fg: "fg", single_line: true },
+      },
+    ];
+    if (showBadge) {
+      headerChildren.push({
+        type: "row",
+        layout: { gap: 8, align: "center" },
+        children: [
+          {
+            type: "text",
+            text: `${activeDays}d`,
+            style: { text_role: "fine", font_family: "mono", fg: "muted", single_line: true },
+          },
+          {
+            type: "badge",
+            text: `${formatCompact(total)} ${unit}`,
+            tone: "success",
+          },
+        ],
+      });
+    }
+    children.push({
+      type: "row",
+      layout: { justify: "between", align: "center", gap: 8 },
+      children: headerChildren,
+    });
+  }
+  children.push({
+    type: "heatmap",
+    unit,
+    end_day: input?.end_day ?? 0,
+    cells,
+  });
 
   return {
     ui: {
@@ -55,41 +99,7 @@ export function render(input: PluginInput) {
           type: "card",
           layout: { gap: 10, padding: [12, 16, 12, 16], width: "fill" },
           style: { bg: "raised", border: "line", radius: 12 },
-          children: [
-            {
-              type: "row",
-              layout: { justify: "between", align: "center", gap: 8 },
-              children: [
-                {
-                  type: "text",
-                  text: title,
-                  style: { text_role: "label", font_weight: "semibold", fg: "fg" },
-                },
-                {
-                  type: "row",
-                  layout: { gap: 8, align: "center" },
-                  children: [
-                    {
-                      type: "text",
-                      text: `${activeDays}d`,
-                      style: { text_role: "fine", font_family: "mono", fg: "muted" },
-                    },
-                    {
-                      type: "badge",
-                      text: `${formatCompact(total)} ${unit}`,
-                      tone: "success",
-                    },
-                  ],
-                },
-              ],
-            },
-            {
-              type: "heatmap",
-              unit,
-              end_day: input?.end_day ?? 0,
-              cells,
-            },
-          ],
+          children,
         },
       },
     },
