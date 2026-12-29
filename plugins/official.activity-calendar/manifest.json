@@ -1,7 +1,7 @@
 {
   "plugin_id": "official.activity-calendar",
   "name": "Token Activity Calendar",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": "Scena Team",
   "description": "Display-only GitHub-style daily token consumption heatmap for the new-session welcome screen (no links, no navigation).",
   "homepage": "https://github.com/colmugx/scena-plugins",
@@ -11,9 +11,6 @@
       "export_name": "render"
     }
   },
-  "activation_events": [
-    "onSurface:welcome_quickbar"
-  ],
   "permissions": {
     "projections": [
       "usage.dailyTokens"
@@ -25,6 +22,22 @@
         "surface": "welcome_quickbar",
         "key": "token_heatmap",
         "title": "Token Activity"
+      }
+    ],
+    "settings": [
+      {
+        "key": "show_header",
+        "type": "boolean",
+        "label": "Show header",
+        "description": "Show the title row above the heatmap.",
+        "default": true
+      },
+      {
+        "key": "show_badge",
+        "type": "boolean",
+        "label": "Show total token badge",
+        "description": "Show active day count and total consumed tokens.",
+        "default": true
       }
     ]
   }
