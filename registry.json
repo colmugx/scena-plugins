@@ -4,7 +4,7 @@
     {
       "plugin_id": "official.activity-calendar",
       "name": "Token Activity Calendar",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "author": "Scena Team",
       "description": "Display-only GitHub-style daily token consumption heatmap for the new-session welcome screen (no links, no navigation).",
       "homepage": "https://github.com/colmugx/scena-plugins",
@@ -19,12 +19,12 @@
         {
           "path": "manifest.json",
           "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.activity-calendar/manifest.json",
-          "sha256": "8891805b81dbde7b09f2eff53f31958c084e0a9363a09f2ea64762db22856cf7"
+          "sha256": "5fa8e81f9581333c2a0ead77b0bcdd6d2b6bfaa3feb80e0490cfedb6f8eef4ad"
         },
         {
           "path": "index.js",
           "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.activity-calendar/index.js",
-          "sha256": "812243c0b3c6294a8f31fa241bc822f75120a4802b3cf24fd7e655a93970d27e"
+          "sha256": "5bea9bca11d943eb245c543f5f1d79bb4be2b1fa8bf8afbc955ea74fcb28070c"
         }
       ]
     }
