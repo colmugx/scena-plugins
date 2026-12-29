@@ -1,0 +1,27 @@
+{
+  "plugin_id": "community.my-ts-plugin",
+  "name": "My TS Plugin",
+  "version": "0.1.0",
+  "author": "your-name",
+  "description": "Starter TypeScript plugin rendering a Flex card with an MVU action counter.",
+  "entry": {
+    "js": {
+      "script_ref": "index.js",
+      "export_name": "render",
+      "action_export": "onAction"
+    }
+  },
+  "permissions": {
+    "projections": ["workspace.info"],
+    "storage": true
+  },
+  "contributes": {
+    "slots": [
+      {
+        "surface": "welcome_quickbar",
+        "key": "starter_card",
+        "title": "My TS Plugin"
+      }
+    ]
+  }
+}
