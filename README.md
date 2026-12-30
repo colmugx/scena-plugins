@@ -8,12 +8,16 @@ Plugins are installed on demand from **Settings › Plugins** inside Scena. Ever
 
 | Plugin | Version | Runtime | Slot | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| [`official.activity-calendar`](plugins/official.activity-calendar) | `2.0.0` | JS (`moejs`) | `welcome_quickbar/token_heatmap` | Display-only GitHub-style daily token consumption heatmap (no links, no navigation). |
+| [`official.activity-calendar`](plugins/official.activity-calendar) | `2.1.0` | JS (`moejs`) | `welcome_quickbar/token_heatmap` | Display-only GitHub-style daily token consumption heatmap (no links, no navigation). |
+
+## Agent Skill
+
+- [`skills/scena-plugin-dev/`](skills/scena-plugin-dev/SKILL.md) — Self-contained skill for AI coding agents and developers building Scena plugins. Includes an upfront feasibility & honesty gate (supported / partial / unsupported capabilities), Manifest v2 rules, `scena_ui:tree@1` component reference ([`ui-components.md`](skills/scena-plugin-dev/references/ui-components.md)), all 12 data projections ([`data-projections.md`](skills/scena-plugin-dev/references/data-projections.md)), and complete recipes.
 
 ## Developer Templates
 
 - [`templates/ts-plugin/`](templates/ts-plugin) — Zero-dependency TypeScript starter rendering `scena_ui:tree@1` Flex layout with isolated `plugin.storage` and MVU actions.
-- [`templates/wasm-moonbit/`](templates/wasm-moonbit) — MoonBit WebAssembly starter targeting `moon build --target wasm --release` with Baskit-style ADT builders and the `fuwabox.host_call` ABI (opcodes `70` / `71`).
+- [`templates/wasm-moonbit/`](templates/wasm-moonbit) — Reserved MoonBit WebAssembly starter (`.wasm` execution is currently reserved until Fuwabox's embedded Wasm runtime is attached; use JS/TS for plugins today).
 
 ## Submitting a Plugin
 
