@@ -9,6 +9,7 @@ Plugins are installed on demand from **Settings › Plugins** inside Scena. Ever
 | Plugin | Version | Runtime | Slot | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | [`official.activity-calendar`](plugins/official.activity-calendar) | `2.1.0` | JS (`moejs`) | `welcome_quickbar/token_heatmap` | Display-only GitHub-style daily token consumption heatmap (no links, no navigation). |
+| [`official.comfyui`](plugins/official.comfyui) | `1.0.0` | TS (`moejs`) | `launcher/comfyui_web`, `right_pane/comfyui_panel` | Control local ComfyUI from Scena's Agent (inspect GPUs/models/nodes, generate images, run API workflows, monitor/interrupt queue) and open ComfyUI in the side pane. |
 
 ## Agent Skill
 

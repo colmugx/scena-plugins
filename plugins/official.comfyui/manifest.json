@@ -1,0 +1,219 @@
+{
+  "plugin_id": "official.comfyui",
+  "name": "ComfyUI",
+  "version": "1.0.0",
+  "author": "Scena",
+  "description": "Control local ComfyUI from Scena's Agent (inspect GPUs/models/nodes, generate images, run API workflows, monitor/interrupt queue) and open ComfyUI in the side pane.",
+  "homepage": "https://github.com/colmugx/scena-plugins/tree/main/plugins/official.comfyui",
+  "entry": {
+    "js": {
+      "script_ref": "index.ts",
+      "export_name": "render",
+      "action_export": "onAction",
+      "tool_export": "onTool"
+    }
+  },
+  "permissions": {
+    "projections": ["workspace.info"],
+    "storage": true,
+    "http": {
+      "enabled": true,
+      "allow": [
+        { "host": "127.0.0.1" },
+        { "host": "localhost" }
+      ]
+    },
+    "webview": {
+      "enabled": true,
+      "allow_hosts": ["127.0.0.1", "localhost"]
+    }
+  },
+  "contributes": {
+    "surfaces": [
+      {
+        "surface": "launcher",
+        "key": "comfyui_web",
+        "kind": "webview",
+        "title": "ComfyUI",
+        "icon": "wand"
+      },
+      {
+        "surface": "right_pane",
+        "key": "comfyui_panel",
+        "kind": "tree",
+        "title": "ComfyUI"
+      }
+    ],
+    "tools": [
+      {
+        "name": "comfyui_status",
+        "description": "Probe ComfyUI health (/system_stats and /queue), auto-detecting ComfyUI Desktop (:8000) and CLI (:8188) or using the configured endpoint.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override within permissions.http.allow." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_list_models",
+        "description": "List actually installed ComfyUI models from /object_info so exact filenames can be used when generating.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["all", "checkpoints", "loras", "vaes", "controlnets", "upscalers"],
+              "description": "Model category to list (default: all)."
+            },
+            "query": { "type": "string", "description": "Optional case-insensitive substring filter." },
+            "limit": { "type": "number", "description": "Maximum models returned per category (default: 50)." },
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_node_info",
+        "description": "Inspect a ComfyUI node class schema (/object_info/{node_class}) or search installed node classes by name.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "node_class": { "type": "string", "description": "Exact ComfyUI node class name (e.g. KSampler, CLIPTextEncode)." },
+            "search": { "type": "string", "description": "Case-insensitive substring search across node class names when node_class is omitted." },
+            "limit": { "type": "number", "description": "Maximum matching node classes when searching (default: 50)." },
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_generate",
+        "description": "Submit a real text-to-image ComfyUI API workflow (POST /prompt) using an installed checkpoint (auto-picks the first installed checkpoint if omitted).",
+        "parameters": {
+          "type": "object",
+          "required": ["prompt"],
+          "properties": {
+            "prompt": { "type": "string", "description": "Positive text prompt." },
+            "negative_prompt": { "type": "string", "description": "Negative text prompt." },
+            "checkpoint": { "type": "string", "description": "Installed checkpoint filename from comfyui_list_models." },
+            "width": { "type": "number", "description": "Image width in pixels (default from settings, typically 1024)." },
+            "height": { "type": "number", "description": "Image height in pixels (default from settings, typically 1024)." },
+            "steps": { "type": "number", "description": "Sampling steps (default from settings, typically 20)." },
+            "cfg": { "type": "number", "description": "CFG guidance scale (default from settings, typically 7)." },
+            "seed": { "type": "number", "description": "Integer seed (random if omitted or negative)." },
+            "sampler_name": { "type": "string", "description": "Sampler name (default: euler)." },
+            "scheduler": { "type": "string", "description": "Scheduler name (default: normal)." },
+            "batch_size": { "type": "number", "description": "Latent batch size (default: 1)." },
+            "lora": { "type": "string", "description": "Optional installed LoRA filename to apply." },
+            "lora_strength": { "type": "number", "description": "LoRA model and clip strength (default: 0.8)." },
+            "filename_prefix": { "type": "string", "description": "SaveImage filename prefix (default: scena)." },
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_run_workflow",
+        "description": "Submit an arbitrary ComfyUI API-format workflow JSON graph (POST /prompt) for advanced pipelines (img2img, ControlNet, Flux, LoRA chains, video).",
+        "parameters": {
+          "type": "object",
+          "required": ["workflow"],
+          "properties": {
+            "workflow": { "type": "object", "description": "ComfyUI API-format graph mapping node IDs to { class_type, inputs }." },
+            "label": { "type": "string", "description": "Optional short label for recent jobs display." },
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_get_result",
+        "description": "Check job status (running, pending, completed, error, or not_found) and fetch output file metadata and /view URLs for a prompt_id.",
+        "parameters": {
+          "type": "object",
+          "required": ["prompt_id"],
+          "properties": {
+            "prompt_id": { "type": "string", "description": "Prompt ID returned by comfyui_generate or comfyui_run_workflow." },
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_interrupt",
+        "description": "Interrupt the active ComfyUI generation (POST /interrupt) and optionally clear pending queued jobs.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "clear_queue": { "type": "boolean", "description": "If true, also clear pending prompts via POST /queue." },
+            "endpoint": { "type": "string", "description": "Optional endpoint URL override." }
+          }
+        }
+      },
+      {
+        "name": "comfyui_open",
+        "description": "Verify ComfyUI is reachable via /system_stats and open its live web UI inside Scena's side-pane WebView.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "description": "Optional ComfyUI URL override within allow_hosts." }
+          }
+        }
+      }
+    ],
+    "hooks": [
+      {
+        "stage": "before_tool",
+        "tool_filter": ["comfyui_open", "comfyui_generate", "comfyui_run_workflow"],
+        "fail_closed": true
+      },
+      "on_post_event"
+    ],
+    "settings": [
+      {
+        "key": "endpoint",
+        "type": "string",
+        "label": "ComfyUI Endpoint",
+        "description": "Leave empty to auto-detect ComfyUI Desktop (:8000) or CLI (:8188).",
+        "placeholder": "Auto (127.0.0.1:8000 or :8188)",
+        "default": ""
+      },
+      {
+        "key": "default_steps",
+        "type": "number",
+        "label": "Default Steps",
+        "description": "Sampling steps used when omitted in comfyui_generate.",
+        "default": 20,
+        "min": 1,
+        "max": 150,
+        "step": 1
+      },
+      {
+        "key": "default_cfg",
+        "type": "number",
+        "label": "Default CFG",
+        "description": "Classifier-free guidance scale used when omitted.",
+        "default": 7,
+        "min": 0,
+        "max": 30,
+        "step": 0.5
+      },
+      {
+        "key": "default_width",
+        "type": "number",
+        "label": "Default Width",
+        "description": "Default generated image width in pixels.",
+        "default": 1024,
+        "min": 256,
+        "max": 2048,
+        "step": 64
+      },
+      {
+        "key": "default_height",
+        "type": "number",
+        "label": "Default Height",
+        "description": "Default generated image height in pixels.",
+        "default": 1024,
+        "min": 256,
+        "max": 2048,
+        "step": 64
+      }
+    ]
+  }
+}

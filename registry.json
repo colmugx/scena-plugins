@@ -27,6 +27,39 @@
           "sha256": "5bea9bca11d943eb245c543f5f1d79bb4be2b1fa8bf8afbc955ea74fcb28070c"
         }
       ]
+    },
+    {
+      "plugin_id": "official.comfyui",
+      "name": "ComfyUI",
+      "version": "1.0.0",
+      "author": "Scena",
+      "description": "Control local ComfyUI from Scena's Agent (inspect GPUs/models/nodes, generate images, run API workflows, monitor/interrupt queue) and open ComfyUI in the side pane.",
+      "homepage": "https://github.com/colmugx/scena-plugins/tree/main/plugins/official.comfyui",
+      "runtime": "js",
+      "slots": [
+        "launcher/comfyui_web",
+        "right_pane/comfyui_panel"
+      ],
+      "permissions": [
+        "network.http:127.0.0.1",
+        "network.http:localhost",
+        "plugin.storage",
+        "webview:127.0.0.1",
+        "webview:localhost",
+        "workspace.info"
+      ],
+      "files": [
+        {
+          "path": "manifest.json",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.comfyui/manifest.json",
+          "sha256": "f91a429b405aeaec1cd95ae14d9de3827091830324130548383a7aa6ab0a5ef3"
+        },
+        {
+          "path": "index.ts",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.comfyui/index.ts",
+          "sha256": "f520ac8ec442cdd504094ab2cb71fd51c69ba1267f670a464e9d17e550292bb3"
+        }
+      ]
     }
   ]
 }

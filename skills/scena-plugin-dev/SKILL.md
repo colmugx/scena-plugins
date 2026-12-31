@@ -21,35 +21,37 @@ Before writing any code, classify every requirement in the user's request agains
 
 | Capability | Details |
 | :--- | :--- |
-| **Runtime** | Single-file ESM JavaScript (`entry.js`, authored in JS or TS/JSX bundled with `bun build --format=esm --target=browser --minify`, zero `node_modules`). Raw `.ts` without JSX also compiles directly in `moejs`. |
-| **UI Surfaces** | `welcome_quickbar`, `welcome_hero`, `rail_page`, `composer_strip` (up to 4 visible chips). All render full `scena_ui:tree@1` Flex trees and route actions. |
+| **Runtime** | Single-file ESM JavaScript or raw TypeScript (`entry.js`, authored in `.js` or `.ts` without JSX; multi-file bundles use `bun build --format=esm --external scena-sdk --minify`). Scena injects the host-only shadow module `"scena-sdk"` (never npm-installed; types in `sdk/scena-sdk/scena-sdk.d.ts`) and rejects all other external imports fail-closed. |
+| **UI Surfaces** | Canonical interactive surfaces: `main_menu` (`rail_page`), `launcher` (App Launcher tile opening a side-pane WebView via `scena-surface://` or authorized http/https URL), and `right_pane` (`side_island`). Legacy slots: `welcome_quickbar`, `welcome_hero`, `composer_strip` (up to 4 visible chips). |
+| **Allowlisted HTTP** | `http.get`, `http.post`, `http.request` from `"scena-sdk"` when `permissions.http` (`{ enabled: true, allow: [{ host }] }`) is declared. Enforces `http`/`https` only, host allowlist on every request **and** HTTP redirect, bounded bodies (`1 MiB` req / `8 MiB` resp), and timeouts (`3s` default, `10s` max). |
+| **WebView (High Risk)** | Independent `permissions.webview` (`{ enabled: true, allow_hosts: [...] }`) lets plugins open local `asset_dir` (`scena-surface://`) or external http/https URLs in the side pane. Displays a red `HIGH RISK` tag in **Settings › Plugins**, and external URLs require the user's 3-choice authorization modal (`Don't Allow` / `Allow Once` / `Allow While Using`). |
+| **Agent Tools & Hooks** | `contributes.tools` exposes deferred agent tools via `posoco-ext-pluginsys` (`LazyTools`, zero resident schema tax; exported via `onTool` or custom `export`). `contributes.hooks` exposes `PipelineHook` stages (`before_tool`, `before_model`, `on_post_event`, `on_turn_begin`, `on_turn_end`). |
 | **Data Projections** | 12 read-only projections: `usage.dailyTokens`, `usage.byModel`, `usage.quota`, `sessions.summary`, `workspace.info`, `models.catalog`, `runtime.activity`, `board.tasks`, `band.roster`, `skills.list`, `profiles.list`, `mcp.status`. |
 | **User Settings** | `contributes.settings` (`boolean`, `select`, `string`, `number`) rendered in **Settings › Plugins**, persisted in `gokv/bbolt`, injected as `input.settings`, triggering an immediate re-render on change. |
 | **Plugin Storage** | Isolated per-plugin JSON KV store (`permissions.storage: true`): injected as `input.storage`, updated via returned `storage_patch` (shallow merge; `null` deletes a key; `1 MiB` max). |
-| **Interactivity** | Synchronous MVU actions via `entry.js.action_export` (or `render` fallback when omitted), triggered by `button`, `tabs`, `segmented`, `toggle`, `select`, `text_input`, `slider`. |
+| **Interactivity** | Synchronous MVU actions via `entry.js.action_export` (`onAction`, or `render` fallback when omitted), triggered by `button`, `tabs`, `segmented`, `toggle`, `select`, `text_input`, `slider`. `onLaunch` handles App Launcher clicks. |
 | **UI Kit** | 28 `scena_ui:tree@1` node types (`depth <= 32`, `nodes <= 1024`) with Baskit semantic color tokens (auto Light/Dark & accent adaptation). |
 
 ### Partially Supported (Disclose Upfront)
 
-- **`side_island` surface**: Only renders plain `body.markdown` or `body.text`. It does **not** render `scena_ui:tree@1` Flex trees or route FlexTree actions yet, and it is hidden on narrow windows.
-- **Refresh cadence**: `usage.dailyTokens` re-renders live when tokens are consumed. All other projections refresh on plugin load, setting change, or user action — add an explicit **Refresh** button when users expect fresh reads.
-- **Single UI slot per call**: Each `render()` / `onAction()` invocation returns at most one `ui` object (not an array of multiple slots simultaneously).
+- **Refresh cadence**: `usage.dailyTokens` re-renders live when tokens are consumed. All other projections refresh on plugin load, setting change, tool/hook execution, or user action — add an explicit **Refresh** button when users expect fresh reads.
+- **No HTTP inside `render()`**: Keep `render()` pure (read cached `input.storage`); perform `http.*` probes inside `onAction`, `onLaunch`, `onTool`, or hooks so UI frames never block.
+- **Single UI slot per call**: Each `render()` / `onAction()` invocation returns at most one `ui` object (plus optional `open_surface` and `storage_patch`).
 - **Widget `icon` set**: Only `check`, `chevron` / `chevron_right`, and `code` exist.
 
 ### Unsupported Today (MUST State Honestly)
 
 | Requested Feature | Why It Is Unsupported | Supported Alternative (If Any) |
 | :--- | :--- | :--- |
-| Outbound HTTP / `fetch` / WebSockets / external APIs | `permissions.http` is manifest metadata only; no network bridge exists in `moejs`. | Operate strictly on the 12 built-in projections or user-pasted data in `text_input` + `storage_patch`. |
-| Filesystem read/write, shell/git/subprocess, `process.env`, Node/Bun/DOM APIs | `moejs` is a pure sandboxed JS engine with no OS, Node, or browser globals. `workspace.info` exposes workspace names only. | Display workspace names or store small user-authored notes in `plugin.storage` (`<= 1 MiB`). |
+| Unlisted outbound HTTP / WebSockets / arbitrary `fetch()` | Only synchronous `scena-sdk` `http.get`/`post`/`request` against `permissions.http.allow` hosts exists; no `fetch` or WebSockets. | Declare exact/wildcard hosts in `permissions.http.allow` and use `http.*` from `"scena-sdk"`. |
+| Filesystem read/write, shell/git/subprocess, `process.env`, Node/Bun/DOM APIs | `moejs` is a pure sandboxed JS engine with no OS, Node, or browser globals (`URL` / `URLSearchParams` are not available either). | Build URLs with string interpolation + `encodeURIComponent`, store small state in `plugin.storage` (`<= 1 MiB`), or talk to a local companion HTTP service. |
 | Chat transcripts / prompt or message content | `sessions.summary` only provides metadata (`id`, `title`, `updated_at`, `engine`, `active`). | Build session lists, counts, or engine breakdowns from metadata. |
-| Calling agent tools, intercepting messages, `/slash` commands, `@mention` completions | `permissions.allowed_host_tools` and completion hooks are not wired to JS plugins yet. | Use read-only projections and interactive plugin-local MVU controls. |
-| Background timers (`setTimeout`/`setInterval`), `async`/`await` host I/O, push polling | Plugins run synchronously per call (`<= 150 ms` CPU, `<= 8 MiB` memory). | Add a manual Refresh button or compute from `input.end_day` / `input.host.tz_offset_min`. |
+| `/slash` commands, `@mention` completions | Not wired to JS plugins yet. | Expose capabilities via `contributes.tools` (deferred in `LazyTools`) or `contributes.surfaces`. |
+| Background timers (`setTimeout`/`setInterval`), `async`/`await` host I/O, push polling | Plugins run synchronously per call (`250 ms` `render`, `5 s` hooks, `10 s` actions/tools, `32 MiB` memory). | Probe on demand in `onAction` / `onTool` / `onLaunch` or compute from `input.end_day` / `input.host.tz_offset_min`. |
 | `.wasm` / `.aot` plugin execution | Manifest v2 reserves `entry.wasm` and `entry.aot`, but Scena ships no active Wasm/AOT executor today and fails closed on Wasm-only plugins. | Author and ship `entry.js` (TypeScript or JavaScript). |
-| `composer_toolbar` / `status_droplet` surfaces | Constants exist in the host, but these surfaces are not rendered in the UI yet. | Use `composer_strip` (compact chip, max 4) or `rail_page` (full page). |
-| Images, custom SVGs, raw hex/RGB colors, gradients, animations, audio/video | `scena_ui:tree@1` renders native desktop primitives using semantic tokens only. | Use Baskit color tokens, `badge`, `status_dot`, `metric`, `table`, `chart`, `heatmap`. |
-| Hyperlinks, opening external URLs, navigating to a session or route | Flex nodes emit plugin-local `action_id` only; no host navigation or URL opener exists. | Keep cards display-only or update plugin-local state via `onAction`. |
-| Modals, popovers, context menus, drag-and-drop, line/pie/scatter charts | Not implemented in `scena_ui:tree@1`. | Use `disclosure`, `tabs`, `segmented`, `bar` / `stacked_bar` charts, or `heatmap`. |
+| `composer_toolbar` / `status_droplet` surfaces | Constants exist in the host, but these surfaces are not rendered in the UI yet. | Use `composer_strip` (compact chip, max 4), `right_pane`, or `main_menu`. |
+| Images, custom SVGs, raw hex/RGB colors, gradients, animations, audio/video in DSL | `scena_ui:tree@1` renders native desktop primitives using semantic tokens only. | Use Baskit tokens in DSL, or embed a rich web UI via `permissions.webview` (`asset_dir` or allowlisted URL). |
+| Modals, popovers, context menus, drag-and-drop, line/pie/scatter charts in DSL | Not implemented in `scena_ui:tree@1`. | Use `disclosure`, `tabs`, `segmented`, `bar` / `stacked_bar` charts, `heatmap`, or a `webview` surface. |
 
 ### Honest Feedback Protocol
 
@@ -112,11 +114,12 @@ Every plugin lives in its own directory containing `manifest.json` and the decla
 ## 3. Execution Model (`moejs`)
 
 - Exports must be **synchronous** functions returning a plain JSON-serializable object: `{ ui?, storage_patch? }` (or `null`/`undefined`).
-- **Limits**: `8 MiB` memory, `150 ms` execution timeout per call.
+- **Limits**: `32 MiB` memory; `250 ms` (`render`), `5 s` (hooks), `10 s` (actions, `onLaunch`, and tools). Per-HTTP-request timeout defaults to `3 s` (`10 s` max).
 - **State rule**: The host may reuse a JS runtime across calls and discards/recreates it on error or panic. **Never** keep durable state in module-level variables — persist everything via `storage_patch` and read it back from `input.storage`.
+- **Shadow SDK only**: Import helpers (`ui`, `surface`, `tool`, `hook`, `storage`, `http`, `definePlugin`) strictly from `"scena-sdk"`. All other external imports fail closed.
 - **Defensive input parsing**: Always guard optional fields (`input?.days ?? []`, `input?.settings ?? {}`, `input?.storage ?? {}`, `input?.usage_by_model ?? []`).
 - **Date math**: Use `input.end_day` (local epoch day integer = `floor((unix + tz_offset_sec) / 86400)`) and `input.host.tz_offset_min` when computing day ranges so behavior matches the user's local timezone.
-- **Pure JS only**: Avoid `import` from external packages at runtime, Node built-ins (`fs`, `path`, `crypto`, `process`), DOM APIs (`window`, `document`), `fetch`, `setTimeout`, and `async`/`await`.
+- **Pure JS only**: Avoid Node built-ins (`fs`, `path`, `crypto`, `process`), DOM APIs (`window`, `document`), `URL`/`URLSearchParams`, `fetch`, `setTimeout`, and `async`/`await`. Use `http.get`/`post`/`request` from `"scena-sdk"` for allowlisted HTTP.
 
 ---
 
