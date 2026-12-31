@@ -11,9 +11,10 @@ Plugins are installed on demand from **Settings › Plugins** inside Scena. Ever
 | [`official.activity-calendar`](plugins/official.activity-calendar) | `2.1.0` | JS (`moejs`) | `welcome_quickbar/token_heatmap` | Display-only GitHub-style daily token consumption heatmap (no links, no navigation). |
 | [`official.comfyui`](plugins/official.comfyui) | `1.0.0` | TS (`moejs`) | `launcher/comfyui_web`, `right_pane/comfyui_panel` | Control local ComfyUI from Scena's Agent (inspect GPUs/models/nodes, generate images, run API workflows, monitor/interrupt queue) and open ComfyUI in the side pane. |
 
-## Agent Skill
+## Agent Skill & Shadow SDK
 
-- [`skills/scena-plugin-dev/`](skills/scena-plugin-dev/SKILL.md) — Self-contained skill for AI coding agents and developers building Scena plugins. Includes an upfront feasibility & honesty gate (supported / partial / unsupported capabilities), Manifest v2 rules, `scena_ui:tree@1` component reference ([`ui-components.md`](skills/scena-plugin-dev/references/ui-components.md)), all 12 data projections ([`data-projections.md`](skills/scena-plugin-dev/references/data-projections.md)), and complete recipes.
+- [`skills/scena-plugin-dev/`](skills/scena-plugin-dev/SKILL.md) — Self-contained skill for AI coding agents and developers building Scena plugins. Includes an upfront feasibility & honesty gate, Manifest v2 contract (`surfaces`, `tools`, `hooks`, `http`, `webview`), shadow SDK reference ([`scena-sdk.md`](skills/scena-plugin-dev/references/scena-sdk.md)), `scena_ui:tree@1` component reference ([`ui-components.md`](skills/scena-plugin-dev/references/ui-components.md)), all 12 data projections ([`data-projections.md`](skills/scena-plugin-dev/references/data-projections.md)), and complete recipes.
+- [`sdk/scena-sdk/scena-sdk.d.ts`](sdk/scena-sdk/scena-sdk.d.ts) — Ambient TypeScript declarations for Scena's host-injected shadow module `"scena-sdk"` (never published to npm; see [`sdk/scena-sdk/README.md`](sdk/scena-sdk/README.md)).
 
 ## Developer Templates
 

@@ -8,8 +8,10 @@ description: Build, modify, debug, or scope Scena desktop plugins (Manifest v2, 
 Use this skill whenever a user wants to design, build, debug, or evaluate a plugin for **Scena**.
 
 Read the full reference files only when needed:
+- Shadow module `"scena-sdk"` (`ui`, `surface`, `http`, `tool`, `hook`, `storage`, `definePlugin`): [`references/scena-sdk.md`](references/scena-sdk.md)
 - UI layout, style tokens, all 28 node types, and action payloads: [`references/ui-components.md`](references/ui-components.md)
-- `PluginInput`, all 12 data projections, surfaces, settings, and storage: [`references/data-projections.md`](references/data-projections.md)
+- `PluginInput`, `ToolInput`, hook inputs, all 12 data projections, surfaces, permissions, settings, and storage: [`references/data-projections.md`](references/data-projections.md)
+- Ambient TypeScript definitions: [`../../sdk/scena-sdk/scena-sdk.d.ts`](../../sdk/scena-sdk/scena-sdk.d.ts)
 
 ---
 
@@ -76,22 +78,39 @@ Every plugin lives in its own directory containing `manifest.json` and the decla
   "homepage": "https://github.com/your-name/scena-my-plugin",
   "entry": {
     "js": {
-      "script_ref": "index.js",
+      "script_ref": "index.ts",
       "export_name": "render",
-      "action_export": "onAction"
+      "action_export": "onAction",
+      "tool_export": "onTool"
     }
   },
   "permissions": {
-    "projections": ["usage.byModel"],
-    "storage": false
+    "projections": ["workspace.info"],
+    "storage": true,
+    "http": {
+      "enabled": true,
+      "allow": [{ "host": "127.0.0.1" }, { "host": "localhost" }]
+    },
+    "webview": {
+      "enabled": true,
+      "allow_hosts": ["127.0.0.1", "localhost"]
+    }
   },
   "contributes": {
-    "slots": [
+    "surfaces": [
+      { "surface": "launcher", "key": "app_web", "kind": "webview", "title": "My App", "icon": "wand" },
+      { "surface": "right_pane", "key": "app_panel", "kind": "tree", "title": "My App" }
+    ],
+    "tools": [
       {
-        "surface": "welcome_quickbar",
-        "key": "main_card",
-        "title": "My Plugin"
+        "name": "my_status",
+        "description": "Probe local service health.",
+        "parameters": { "type": "object", "properties": {} }
       }
+    ],
+    "hooks": [
+      { "stage": "before_tool", "tool_filter": ["my_status"], "fail_closed": true },
+      "on_post_event"
     ],
     "settings": []
   }
@@ -101,12 +120,17 @@ Every plugin lives in its own directory containing `manifest.json` and the decla
 ### Hard Validation Rules (Fail-Closed)
 - `plugin_id`: required, matches `^[a-z0-9][a-z0-9._-]{1,63}$`.
 - **Forbidden prefixes**: `posoco_ext_`, `scena_`, `cetas_`. Use `community.<name>` (or `official.<name>` for official repo plugins).
-- `entry.js.script_ref`: required relative path contained inside the plugin directory (no `..`, no symlinks escaping root).
-- `entry.js.export_name`: defaults to `"render"`.
-- `entry.js.action_export`: optional; if omitted or missing, actions invoke `render(input)` with `input.action` set.
-- **Slot allowlist**: Any `{ ui: { surface, key } }` returned at runtime **must** match an entry in `contributes.slots` exactly, otherwise the host rejects the output with `plugin permission denied`.
+- `entry.js.script_ref`: required relative path contained inside the plugin directory (no `..`, no symlinks escaping root). Raw `.ts` (without JSX) compiles directly in `moejs`.
+- `entry.js.export_name`: defaults to `"render"` when non-webview surfaces are declared.
+- `entry.js.action_export`: optional; defaults to `"onAction"` (or falls back to `render(input)` with `input.action`).
+- `entry.js.tool_export`: optional; defaults to `"onTool"` (or per-tool `export`). Declared tool/hook exports **must** exist or loading fails closed.
+- **Surface / slot allowlist**: Prefer `contributes.surfaces` (legacy `contributes.slots` is still accepted). Any `{ ui: { surface, key } }` returned at runtime **must** match a declared entry (after alias normalization: `main_menu` ↔ `rail_page`, `right_pane` ↔ `side_island`, `launcher` ↔ `side_pane`), otherwise the host rejects the output with `plugin permission denied`.
+- **Tools (`contributes.tools`)**: Deferred in `LazyTools` via `posoco-ext-pluginsys` (zero resident schema tax). Tool names match `^[a-z][a-z0-9_-]{1,63}$` and cannot use forbidden prefixes or duplicates.
+- **Hooks (`contributes.hooks`)**: `PipelineHook` stages (`before_tool`, `before_model`, `on_post_event`, `on_turn_begin`, `on_turn_end`). String shorthand (e.g. `"on_post_event"`) or `{ stage, export?, tool_filter?, fail_closed? }`.
 - `permissions.projections`: only declare projections you actually read. Undeclared projections are omitted from `input`.
 - `permissions.storage`: must be `true` for `storage_patch` to persist.
+- `permissions.http`: required for `scena-sdk` `http.*`; `{ enabled: true, allow: [{ host }] }`. Host allowlist is enforced on initial requests **and** every redirect.
+- `permissions.webview`: independent highest-tier permission (red `HIGH RISK` badge in **Settings › Plugins**). Required for any `kind: "webview"` surface or `open_surface` response. External `http`/`https` URLs require the user's 3-choice authorization dialog (`Don't Allow` / `Allow Once` / `Allow While Using`).
 - `contributes.settings`: only declared keys are merged into `input.settings` (undeclared keys are stripped).
 
 ---
@@ -164,16 +188,18 @@ Every plugin lives in its own directory containing `manifest.json` and the decla
 }
 ```
 
-`index.js` (single-file ESM, zero build step):
-```js
-function fmtTokens(n) {
+`index.ts` (single-file TypeScript using shadow `"scena-sdk"`, zero build step):
+```ts
+import { surface, ui, type PluginInput } from "scena-sdk";
+
+function fmtTokens(n: number): string {
   if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
   if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
   if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
   return String(n);
 }
 
-export function render(input) {
+export function render(input: PluginInput) {
   const settings = input?.settings ?? {};
   const showHeader = settings.show_header !== false;
   const limit = Math.max(1, Number(settings.limit) || 5);
@@ -183,148 +209,94 @@ export function render(input) {
     .slice(0, limit);
 
   const total = items.reduce((s, p) => s + p.total, 0);
-  const children = [];
+  const root = ui.card({ gap: 10, padding: [12, 16, 12, 16], width: "fill", style: { bg: "raised", border: "line", radius: 12 } }, [
+    showHeader
+      ? ui.row({ justify: "between", align: "center", gap: 8 }, [
+          ui.text("Model Usage", { style: { text_role: "label", font_weight: "semibold", fg: "fg", single_line: true } }),
+          ui.badge(fmtTokens(total) + " tokens", { tone: "accent" }),
+        ])
+      : null,
+    items.length === 0
+      ? ui.text("No usage yet", { style: { text_role: "fine", fg: "muted" } })
+      : ui.chart(
+          items.map((p) => ({ label: p.provider, value: p.total, value_label: fmtTokens(p.total) })),
+          { chart_kind: "bar" },
+        ),
+  ]);
 
-  if (showHeader) {
-    children.push({
-      type: "row",
-      layout: { justify: "between", align: "center", gap: 8 },
-      children: [
-        { type: "text", text: "Model Usage", style: { text_role: "label", font_weight: "semibold", fg: "fg", single_line: true } },
-        { type: "badge", text: fmtTokens(total) + " tokens", tone: "accent" },
-      ],
-    });
-  }
-
-  if (items.length === 0) {
-    children.push({ type: "text", text: "No usage yet", style: { text_role: "fine", fg: "muted" } });
-  } else {
-    children.push({
-      type: "chart",
-      chart_kind: "bar",
-      segments: items.map((p) => ({
-        label: p.provider,
-        value: p.total,
-        value_label: fmtTokens(p.total),
-      })),
-    });
-  }
-
-  return {
-    ui: {
-      surface: "welcome_quickbar",
-      key: "provider_bars",
-      kind: "scena_ui:tree@1",
-      title: "Model Usage",
-      body: {
-        schema: "scena_ui:tree@1",
-        id: "community.model-usage",
-        root: {
-          type: "card",
-          layout: { gap: 10, padding: [12, 16, 12, 16], width: "fill" },
-          style: { bg: "raised", border: "line", radius: 12 },
-          children,
-        },
-      },
-    },
-  };
+  return surface.dsl("welcome_quickbar", "provider_bars", root, {
+    id: "community.model-usage",
+    title: "Model Usage",
+  });
 }
 ```
 
-### Recipe B: Interactive Stateful Plugin (`rail_page` + `storage_patch`)
+### Recipe B: Interactive Stateful Plugin (`main_menu` + `storage_patch`)
 
-```js
-// Requires permissions.storage: true and slot { surface: "rail_page", key: "scratchpad" }
-function buildView(notes, filter, draft) {
+```ts
+import { storage, surface, ui, type PluginInput } from "scena-sdk";
+
+interface Note { id: string; text: string; pinned: boolean }
+
+// Requires permissions.storage: true and surface { surface: "main_menu", key: "scratchpad" }
+function buildView(notes: Note[], filter: "all" | "pinned", draft: string) {
   const shown = filter === "pinned" ? notes.filter((n) => n.pinned) : notes;
-  return {
-    ui: {
-      surface: "rail_page",
-      key: "scratchpad",
-      kind: "scena_ui:tree@1",
-      title: "Notes",
-      body: {
-        schema: "scena_ui:tree@1",
-        id: "community.notes",
-        root: {
-          type: "column",
-          layout: { gap: 12, width: "fill" },
-          children: [
-            {
-              type: "row",
-              layout: { gap: 8, align: "center", width: "fill" },
-              children: [
-                {
-                  type: "tabs",
-                  key: "filter",
-                  value: filter,
-                  items: [
-                    { value: "all", label: "All", badge: String(notes.length) },
-                    { value: "pinned", label: "Pinned" },
-                  ],
-                  action_id: "set_filter",
-                },
-              ],
-            },
-            {
-              type: "row",
-              layout: { gap: 8, align: "end", width: "fill" },
-              children: [
-                { type: "text_input", key: "draft", value: draft, placeholder: "New note...", action_id: "set_draft", layout: { grow: 1 } },
-                { type: "button", label: "Add", action_id: "add", style: { button_variant: "primary" } },
-              ],
-            },
-            ...shown.map((note) => ({
-              type: "card",
-              key: "n-" + note.id,
-              layout: { gap: 6, padding: [10, 12, 10, 12] },
-              children: [
-                {
-                  type: "row",
-                  layout: { justify: "between", align: "center", gap: 8 },
-                  children: [
-                    { type: "text", text: note.text, style: { text_role: "body", fg: "fg", selectable: true }, layout: { grow: 1 } },
-                    {
-                      type: "row",
-                      layout: { gap: 4 },
-                      children: [
-                        { type: "button", label: note.pinned ? "Unpin" : "Pin", action_id: "toggle_pin", action_payload: { id: note.id }, style: { button_variant: "ghost" } },
-                        { type: "button", label: "Delete", action_id: "delete", action_payload: { id: note.id }, style: { button_variant: "destructive" } },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            })),
-          ],
-        },
-      },
-    },
-    storage_patch: { notes, filter, draft: draft || null },
-  };
+  const root = ui.column({ gap: 12, width: "fill" }, [
+    ui.row({ gap: 8, align: "center", width: "fill" }, [
+      ui.tabs(
+        [
+          { value: "all", label: "All", badge: String(notes.length) },
+          { value: "pinned", label: "Pinned" },
+        ],
+        { key: "filter", value: filter, action_id: "set_filter" },
+      ),
+    ]),
+    ui.row({ gap: 8, align: "end", width: "fill" }, [
+      ui.textInput("", { key: "draft", value: draft, placeholder: "New note...", action_id: "set_draft", grow: 1 }),
+      ui.button("Add", { action_id: "add", style: { button_variant: "primary" } }),
+    ]),
+    ...shown.map((note) =>
+      ui.card({ key: "n-" + note.id, gap: 6, padding: [10, 12, 10, 12] }, [
+        ui.row({ justify: "between", align: "center", gap: 8 }, [
+          ui.text(note.text, { grow: 1, style: { text_role: "body", fg: "fg", selectable: true } }),
+          ui.row({ gap: 4 }, [
+            ui.button(note.pinned ? "Unpin" : "Pin", { action_id: "toggle_pin", action_payload: { id: note.id }, style: { button_variant: "ghost" } }),
+            ui.button("Delete", { action_id: "delete", action_payload: { id: note.id }, style: { button_variant: "destructive" } }),
+          ]),
+        ]),
+      ]),
+    ),
+  ]);
+
+  return surface.mainMenu("scratchpad", root, {
+    id: "community.notes",
+    title: "Notes",
+    storage_patch: storage.patch({ notes, filter, draft: draft || null }),
+  });
 }
 
-export function render(input) {
+export function render(input: PluginInput) {
   const s = input?.storage ?? {};
-  return buildView(Array.isArray(s.notes) ? s.notes : [], s.filter === "pinned" ? "pinned" : "all", String(s.draft ?? ""));
+  const notes = Array.isArray(s.notes) ? (s.notes as Note[]) : [];
+  return buildView(notes, s.filter === "pinned" ? "pinned" : "all", String(s.draft ?? ""));
 }
 
-export function onAction(input) {
+export function onAction(input: PluginInput) {
   const s = input?.storage ?? {};
-  let notes = Array.isArray(s.notes) ? s.notes.slice() : [];
-  let filter = s.filter === "pinned" ? "pinned" : "all";
+  let notes = Array.isArray(s.notes) ? (s.notes as Note[]).slice() : [];
+  let filter: "all" | "pinned" = s.filter === "pinned" ? "pinned" : "all";
   let draft = String(s.draft ?? "");
-  const act = input?.action ?? {};
-  const p = act.payload ?? {};
+  const act = input?.action;
+  const p = act?.payload ?? {};
 
-  if (act.id === "set_filter" && (p.value === "all" || p.value === "pinned")) filter = p.value;
-  if (act.id === "set_draft") draft = String(p.value ?? "");
-  if (act.id === "add" && draft.trim()) {
+  if (act?.id === "set_filter" && (p.value === "all" || p.value === "pinned")) filter = p.value;
+  if (act?.id === "set_draft") draft = String(p.value ?? "");
+  if (act?.id === "add" && draft.trim()) {
     notes.unshift({ id: String(Date.now()), text: draft.trim(), pinned: false });
     draft = "";
   }
-  if (act.id === "toggle_pin") notes = notes.map((n) => (n.id === p.id ? { ...n, pinned: !n.pinned } : n));
-  if (act.id === "delete") notes = notes.filter((n) => n.id !== p.id);
+  if (act?.id === "toggle_pin") notes = notes.map((n) => (n.id === p.id ? { ...n, pinned: !n.pinned } : n));
+  if (act?.id === "delete") notes = notes.filter((n) => n.id !== p.id);
 
   return buildView(notes, filter, draft);
 }
@@ -334,28 +306,89 @@ export function onAction(input) {
 
 Keep `composer_strip` chips compact, single-line, and low-noise (max 4 visible chips in the host):
 
-```js
-export function render(input) {
+```ts
+import { surface, ui, type PluginInput } from "scena-sdk";
+
+export function render(input: PluginInput) {
   const count = (input?.sessions ?? []).length;
-  return {
-    ui: {
-      surface: "composer_strip",
-      key: "session_count",
-      kind: "scena_ui:tree@1",
-      body: {
-        schema: "scena_ui:tree@1",
-        root: {
-          type: "row",
-          layout: { height: 28, padding: [0, 10, 0, 10], gap: 6, align: "center" },
-          style: { bg: "panel", border: "line", radius: 14 },
-          children: [
-            { type: "status_dot", tone: "success", layout: { width: 6 } },
-            { type: "text", text: count + " sessions", style: { text_role: "fine", fg: "muted", single_line: true } },
-          ],
-        },
-      },
-    },
-  };
+  const root = ui.row(
+    { height: 28, padding: [0, 10, 0, 10], gap: 6, align: "center", style: { bg: "panel", border: "line", radius: 14 } },
+    [
+      ui.statusDot("success", { width: 6 }),
+      ui.text(count + " sessions", { style: { text_role: "fine", fg: "muted", single_line: true } }),
+    ],
+  );
+  return surface.dsl("composer_strip", "session_count", root);
+}
+```
+
+### Recipe D: Agent Tool + Allowlisted HTTP + Side-Pane WebView + `PipelineHook`
+
+See the live production example in [`../../plugins/official.comfyui/`](../../plugins/official.comfyui/). Key pattern — **always probe local services before opening a WebView** and keep `render()` pure:
+
+```ts
+import {
+  hook, http, storage, surface, tool, ui,
+  type BeforeToolInput, type PluginInput, type ToolInput,
+} from "scena-sdk";
+
+const DEFAULT_URL = "http://127.0.0.1:8188";
+
+function probe(endpoint: string) {
+  const resp = http.get(`${endpoint}/system_stats`, { timeout_ms: 1000 });
+  return { online: resp.ok, endpoint, error: resp.error || (resp.ok ? "" : `HTTP ${resp.status}`) };
+}
+
+function panel(online: boolean, endpoint: string) {
+  return surface.rightPane(
+    "service_panel",
+    ui.card({ gap: 8, padding: [12, 14, 12, 14], width: "fill" }, [
+      ui.row({ justify: "between", align: "center", gap: 8 }, [
+        ui.text("Local Service", { style: { text_role: "label", font_weight: "semibold", fg: "fg", single_line: true } }),
+        ui.badge(online ? "Online" : "Offline", { tone: online ? "success" : "danger" }),
+      ]),
+      ui.kv([{ key: "Endpoint", value: endpoint }]),
+      ui.row({ gap: 8 }, [
+        ui.button("Refresh", { action_id: "refresh", style: { button_variant: "secondary" } }),
+        ui.button("Open", { action_id: "open", style: { button_variant: "primary" } }),
+      ]),
+    ]),
+    { title: "Local Service" },
+  );
+}
+
+export function render(input: PluginInput) {
+  const s = (input?.storage?.state as { online?: boolean; endpoint?: string }) ?? {};
+  return panel(s.online === true, s.endpoint || DEFAULT_URL);
+}
+
+export function onLaunch(input: PluginInput) {
+  const ep = String(input?.settings?.endpoint || DEFAULT_URL).trim();
+  const st = probe(ep);
+  const p = panel(st.online, ep);
+  const patch = storage.patch({ state: st });
+  if (!st.online) {
+    return tool.error(`Service offline at ${ep}: ${st.error}`, { ui: p.ui, storage_patch: patch });
+  }
+  return surface.sidePaneWebView("service_web", { title: "Local Service", url: ep, ui: p.ui, storage_patch: patch });
+}
+
+export function onTool(input: ToolInput) {
+  const ep = String(input?.settings?.endpoint || DEFAULT_URL).trim();
+  const st = probe(ep);
+  const p = panel(st.online, ep);
+  if (!st.online) {
+    return tool.error(`Service offline at ${ep}: ${st.error}`, { ui: p.ui, storage_patch: storage.patch({ state: st }) });
+  }
+  return tool.ok(JSON.stringify(st), { ui: p.ui, storage_patch: storage.patch({ state: st }) });
+}
+
+export function beforeTool(input: BeforeToolInput) {
+  const raw = String(input?.hook?.arguments?.url ?? "").trim();
+  if (raw && !raw.startsWith("http://") && !raw.startsWith("https://")) {
+    return hook.reject(`Invalid URL scheme: ${raw}`);
+  }
+  return hook.approve();
 }
 ```
 
@@ -363,40 +396,37 @@ export function render(input) {
 
 ## 6. Build, Verify & Ship Workflow
 
-### Bundle TypeScript / JSX (if authoring in `src/index.tsx`)
+### TypeScript Setup (Shadow Module)
+Single-file `.ts` plugins (without JSX) run directly in Scena's `moejs` runtime — no bundler required. For editor autocomplete and strict typechecking, point `tsconfig.json` at `sdk/scena-sdk/scena-sdk.d.ts`:
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true
+  },
+  "include": ["index.ts", "../../sdk/scena-sdk/scena-sdk.d.ts"]
+}
+```
+Run `tsc --noEmit` when TypeScript is available.
+
+### Bundle Multi-File TypeScript / JSX
+Keep `"scena-sdk"` external so Scena links its host-provided shadow module at load time:
 ```bash
-bun build src/index.tsx --outfile index.js --format=esm --target=browser --minify
+bun build src/index.tsx --outfile index.js --format=esm --external scena-sdk --minify
 ```
 
-### Local Smoke Test (Run Before Asking User to Install)
-```bash
-bun -e '
-import * as fs from "node:fs";
-const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
-const mod = await import("./" + manifest.entry.js.script_ref);
-const slots = new Set((manifest.contributes?.slots ?? []).map((s) => `${s.surface}/${s.key}`));
-const t0 = performance.now();
-const out = mod[manifest.entry.js.export_name || "render"]({
-  end_day: 20815, title: "Tokens", unit: "tokens",
-  host: { dark: false, accent: "blue", language: "en", tz_offset_min: 0, platform: "darwin", arch: "arm64" },
-  settings: Object.fromEntries((manifest.contributes?.settings ?? []).map((s) => [s.key, s.default])),
-  storage: {},
-});
-const dt = performance.now() - t0;
-const json = JSON.stringify(out);
-if (out?.ui && !slots.has(`${out.ui.surface}/${out.ui.key}`)) throw new Error("undeclared slot");
-let count = 0, maxDepth = 0;
-function walk(n, d) { if (!n) return; count++; if (d > maxDepth) maxDepth = d; for (const c of n.children ?? []) walk(c, d + 1); }
-walk(out?.ui?.body?.root, 0);
-if (count > 1024 || maxDepth > 32) throw new Error(`tree limits exceeded: nodes=${count}, depth=${maxDepth}`);
-console.log(`OK nodes=${count} depth=${maxDepth} bytes=${json.length} time=${dt.toFixed(2)}ms`);
-'
-```
+### Quick Manifest & Tree Sanity Check
+Verify your manifest declares all returned surfaces/slots, tools, hooks, and permissions (`permissions.http` for `http.*`, `permissions.webview` for `open_surface`/`kind: "webview"`), and that generated `scena_ui:tree@1` documents stay within `nodes <= 1024` and `depth <= 32`.
+
+> Note: Plugins importing `"scena-sdk"` cannot be executed directly via standalone `bun -e` without mocking `"scena-sdk"`. Test real runtime execution inside Scena directly.
 
 ### Test in Scena
-Open **Settings › Plugins › Install from local folder**, select the plugin directory, enable it, and use **Reload** after edits.
+Open **Settings › Plugins › Install from local folder**, select the plugin directory, approve the requested permissions (including the red `HIGH RISK` badge if `permissions.webview` is requested), enable it, and use **Reload** after edits.
 
 ### Publish to `colmugx/scena-plugins`
-1. Place files under `plugins/<plugin_id>/` (`manifest.json`, `index.js`, `README.md`, and optional `src/`).
+1. Place files under `plugins/<plugin_id>/` (`manifest.json`, `index.ts` or `index.js`, `README.md`, and optional `src/`).
 2. Add an entry to `registry.json` with exact SHA-256 digests for every distributed file.
 3. Run `python3 scripts/validate_registry.py` and open a pull request.
