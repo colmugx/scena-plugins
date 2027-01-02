@@ -1,0 +1,187 @@
+{
+  "plugin_id": "official.bilibili-study",
+  "name": "Bilibili Study",
+  "version": "1.0.0",
+  "author": "Scena",
+  "description": "Study Bilibili videos with metadata, chapters, WBI-signed CC/AI subtitles, pinned author errata comments, timestamped side-pane player jumps, and optional local ASR/keyframe worker fallback.",
+  "homepage": "https://github.com/colmugx/scena-plugins/tree/main/plugins/official.bilibili-study",
+  "entry": {
+    "js": {
+      "script_ref": "index.ts",
+      "export_name": "render",
+      "action_export": "onAction",
+      "tool_export": "onTool"
+    }
+  },
+  "permissions": {
+    "storage": true,
+    "http": {
+      "enabled": true,
+      "allow": [
+        { "host": "api.bilibili.com" },
+        { "host": "aisubtitle.hdslb.com" },
+        { "host": "b23.tv" },
+        { "host": "www.bilibili.com" },
+        { "host": "127.0.0.1" },
+        { "host": "localhost" }
+      ]
+    },
+    "webview": {
+      "enabled": true,
+      "allow_hosts": ["player.bilibili.com"]
+    }
+  },
+  "contributes": {
+    "surfaces": [
+      {
+        "surface": "right_pane",
+        "key": "bili_study_panel",
+        "kind": "tree",
+        "title": "Bilibili Study"
+      },
+      {
+        "surface": "launcher",
+        "key": "bili_player",
+        "kind": "webview",
+        "title": "Bilibili Player"
+      }
+    ],
+    "tools": [
+      {
+        "name": "bili_fetch_video",
+        "description": "Fetch metadata, multi-part pages, chapters, and subtitle availability for a Bilibili BV ID, av ID, video URL, or b23.tv short link.",
+        "parameters": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "description": "BV ID (e.g. BV1xx411c7mD), av ID (e.g. av170001), full bilibili.com URL, or b23.tv short link." },
+            "page": { "type": "number", "description": "1-based part number for multi-part videos (default: 1)." }
+          }
+        }
+      },
+      {
+        "name": "bili_get_subtitles",
+        "description": "Fetch timestamped [mm:ss] CC or AI-generated subtitles (via WBI-signed /x/player/wbi/v2) and chapters for a Bilibili video.",
+        "parameters": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "description": "BV ID, av ID, bilibili.com URL, or b23.tv short link." },
+            "page": { "type": "number", "description": "1-based part number (default: 1)." },
+            "lan": { "type": "string", "description": "Preferred subtitle language code (e.g. ai-zh, zh-CN, en-US)." },
+            "offset_sec": { "type": "number", "description": "Optional start offset in seconds to skip earlier lines." },
+            "max_chars": { "type": "number", "description": "Maximum transcript characters returned (default: 24000)." }
+          }
+        }
+      },
+      {
+        "name": "bili_get_comments",
+        "description": "Fetch pinned author comments (often containing errata or reference links) and top-liked comments for a Bilibili video.",
+        "parameters": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "description": "BV ID, av ID, bilibili.com URL, or b23.tv short link." },
+            "limit": { "type": "number", "description": "Maximum top comments to return (default: 10, max: 20)." }
+          }
+        }
+      },
+      {
+        "name": "bili_open_player",
+        "description": "Open or seek Scena's side-pane Bilibili WebView player to a specific video, part, and timestamp in seconds.",
+        "parameters": {
+          "type": "object",
+          "required": ["bvid"],
+          "properties": {
+            "bvid": { "type": "string", "description": "BV ID, av ID, or video URL." },
+            "page": { "type": "number", "description": "1-based part number (default: 1)." },
+            "timestamp_sec": { "type": "number", "description": "Start timestamp in seconds (default: 0)." },
+            "title": { "type": "string", "description": "Optional surface title override." }
+          }
+        }
+      },
+      {
+        "name": "bili_worker_status",
+        "description": "Check the optional local bili_worker.py health endpoint and report which L2/L3 tools (yt-dlp, ffmpeg, Whisper backend) are actually installed.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "endpoint": { "type": "string", "description": "Optional local worker URL override (must match permissions.http.allow)." }
+          }
+        }
+      },
+      {
+        "name": "bili_transcribe_audio",
+        "description": "Submit an async L2 audio transcription (ASR) job to the configured local bili_worker.py service when a video lacks subtitles.",
+        "parameters": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "description": "BV ID or full Bilibili video URL." },
+            "page": { "type": "number", "description": "1-based part number (default: 1)." },
+            "language": { "type": "string", "description": "Optional language hint (e.g. zh, en)." },
+            "model": { "type": "string", "description": "Optional Whisper model size (default: base)." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "bili_extract_frames",
+        "description": "Submit an async L3 smart keyframe extraction job (scene-change detection or explicit timestamps) to the configured local bili_worker.py service.",
+        "parameters": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "description": "BV ID or full Bilibili video URL." },
+            "page": { "type": "number", "description": "1-based part number (default: 1)." },
+            "timestamps": {
+              "type": "array",
+              "items": { "type": "number" },
+              "description": "Optional explicit timestamps in seconds (max 6 returned as images)."
+            },
+            "scene_threshold": { "type": "number", "description": "Scene-change threshold between 0.05 and 0.9 when timestamps are omitted (default: 0.30)." },
+            "max_frames": { "type": "number", "description": "Maximum keyframes to extract (default: 6, max: 6)." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "bili_job_status",
+        "description": "Poll an async L2/L3 bili_worker.py job. Completed keyframe jobs return up to 6 images as multimodal attachments for direct visual inspection.",
+        "parameters": {
+          "type": "object",
+          "required": ["job_id"],
+          "properties": {
+            "job_id": { "type": "string", "description": "Job ID returned by bili_transcribe_audio or bili_extract_frames." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      }
+    ],
+    "settings": [
+      {
+        "key": "sessdata",
+        "type": "secret",
+        "label": "Bilibili SESSDATA Cookie",
+        "description": "Optional cookie required by Bilibili API to access AI-generated subtitles.",
+        "placeholder": "Paste SESSDATA cookie..."
+      },
+      {
+        "key": "worker_endpoint",
+        "type": "string",
+        "label": "Local Worker Endpoint (L2/L3)",
+        "description": "Optional local bili_worker.py URL (e.g. http://127.0.0.1:8765) for ASR transcription and keyframe extraction.",
+        "placeholder": "http://127.0.0.1:8765",
+        "default": ""
+      },
+      {
+        "key": "summary_style",
+        "type": "select",
+        "label": "Summary Style",
+        "description": "Default study summary preset exposed to the agent.",
+        "options": ["concise", "academic", "code_walkthrough"],
+        "default": "concise"
+      }
+    ]
+  }
+}

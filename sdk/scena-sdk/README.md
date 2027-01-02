@@ -47,3 +47,19 @@ Plugins can call local or external HTTP APIs with `http.get`, `http.post`, and `
 ```
 
 Scena validates every request URL and HTTP redirect target against `permissions.http.allow` (fail-closed), enforces `http`/`https` schemes only, caps request/response bodies (1 MiB / 8 MiB), and bounds timeouts (default 3s, max 10s). Transient network failures return `{ ok: false, status: 0, error }` so plugins can report honest offline diagnostics.
+
+## Surface Events & Multimodal Tool Attachments
+
+- **Push live events to embedded surfaces**: Return `surface_events: [surface.emit(key, type, payload)]` from `render`, `onAction`, `onLaunch`, `onTool`, or hooks (requires `permissions.webview`, max `16` events per call).
+- **Return images to Scena's vision model**: Return `attachments: [tool.image({ url, media_type?, label? })]` or `tool.image({ data_base64, media_type?, label? })` from `onTool` (max `6` images, `<= 2 MiB` decoded per image). Prefer allowlisted `url` so image bytes are fetched and staged directly by the Go host without consuming `moejs` memory.
+- **Masked secret settings**: Declare `"type": "secret"` in `contributes.settings` to render a password-masked input with a Clear button in **Settings › Plugins** (stored only in `gokv/bbolt`).
+
+## Embedded WebView Bridge (`window.scenaBridge`)
+
+Pages served from a plugin's `asset_dir` (`scena-surface://`) receive `window.scenaBridge`:
+
+- `window.scenaBridge.ready()` — signal initialization and flush queued events (receives `init` with `initial_state`).
+- `window.scenaBridge.on(handler)` — subscribe to `init`, `state_update`, and custom events pushed via `surface.emit(...)`.
+- `window.scenaBridge.action(actionId, payload)` — invoke the plugin's `onAction` handler and await its JSON reply.
+- `window.scenaBridge.quote({ text, source, anchor })` — insert a cited blockquote directly into Scena's Composer.
+- `window.scenaBridge.attachMedia(dataBase64, mediaType, prefix)` — attach a captured image frame (`<= 2 MiB`, PNG/JPEG/WebP/GIF) directly to Composer.

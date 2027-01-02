@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scena Video Studio</title>
+  <style>
+    :root {
+      --bg: #111214;
+      --panel: #191b1f;
+      --raised: #22252b;
+      --border: rgba(255, 255, 255, 0.09);
+      --fg: #eceef2;
+      --muted: #9aa0aa;
+      --accent: #5e9eff;
+      --success: #3fbf7f;
+      --danger: #e55959;
+      --warn: #e3a73b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      font-size: 12px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      background: var(--raised);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .badge.ok { color: var(--success); border-color: rgba(63, 191, 127, 0.35); }
+    .badge.err { color: var(--danger); border-color: rgba(229, 89, 89, 0.35); }
+    .actions { display: flex; align-items: center; gap: 6px; }
+    button {
+      background: var(--raised);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { border-color: rgba(255, 255, 255, 0.22); }
+    button.primary { background: var(--accent); border-color: transparent; color: #0c1118; font-weight: 600; }
+    button.danger { color: var(--danger); border-color: rgba(229, 89, 89, 0.35); }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 10px 12px;
+      gap: 10px;
+    }
+    .stage {
+      flex: 1;
+      min-height: 0;
+      background: #08090a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    video {
+      max-width: 100%;
+      max-height: 100%;
+      background: #000;
+    }
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
+    .timeline {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .track {
+      position: relative;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 4px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .block {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      border-radius: 3px;
+      padding: 0 5px;
+      font-size: 10px;
+      line-height: 18px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .block.clip { background: rgba(94, 158, 255, 0.35); border: 1px solid rgba(94, 158, 255, 0.65); }
+    .block.sub { background: rgba(63, 191, 127, 0.32); border: 1px solid rgba(63, 191, 127, 0.6); }
+    .block.ovl { background: rgba(227, 167, 59, 0.35); border: 1px solid rgba(227, 167, 59, 0.65); }
+    .playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #fff;
+      pointer-events: none;
+    }
+    .range-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(94, 158, 255, 0.16);
+      border-left: 1px solid var(--accent);
+      border-right: 1px solid var(--accent);
+      pointer-events: none;
+    }
+    #status { color: var(--muted); font-size: 11px; min-height: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <div class="title" id="proj-title">Video Studio</div>
+      <span class="badge" id="worker-badge">Connecting</span>
+    </div>
+    <div class="actions">
+      <button id="btn-sync">Sync</button>
+      <button id="btn-export" class="primary">Export MP4</button>
+      <button id="btn-cancel" class="danger" style="display:none">Cancel</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage">
+      <video id="preview" controls crossorigin="anonymous" style="display:none"></video>
+      <div class="empty" id="empty-state">
+        No clip loaded on the active timeline yet.<br />
+        Ask Scena's Agent to call <code>video_apply_timeline</code> with local media clips.
+      </div>
+    </div>
+
+    <div class="controls">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button id="btn-in">Mark In</button>
+        <button id="btn-out">Mark Out</button>
+        <button id="btn-quote">Send Range to Composer</button>
+        <button id="btn-frame">Attach Current Frame</button>
+      </div>
+      <div class="mono" id="range-label">Range: 00:00.0 - 00:00.0</div>
+    </div>
+
+    <div class="timeline">
+      <div class="mono">Clips</div>
+      <div class="track" id="track-clips"></div>
+      <div class="mono">Subtitles &amp; Overlays</div>
+      <div class="track" id="track-subs"></div>
+    </div>
+
+    <div id="status"></div>
+  </main>
+
+  <script>
+    (function () {
+      const video = document.getElementById("preview");
+      const emptyState = document.getElementById("empty-state");
+      const titleEl = document.getElementById("proj-title");
+      const badgeEl = document.getElementById("worker-badge");
+      const rangeLabel = document.getElementById("range-label");
+      const statusEl = document.getElementById("status");
+      const trackClips = document.getElementById("track-clips");
+      const trackSubs = document.getElementById("track-subs");
+      const btnCancel = document.getElementById("btn-cancel");
+
+      let endpoint = "http://127.0.0.1:8788";
+      let timeline = { title: "Video Studio", duration: 0, clips: [], subtitles: [], overlays: [] };
+      let lastJob = {};
+      let markIn = 0;
+      let markOut = 0;
+
+      function fmt(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const m = Math.floor(s / 60);
+        const r = s - m * 60;
+        return String(m).padStart(2, "0") + ":" + (r < 10 ? "0" : "") + r.toFixed(1);
+      }
+
+      function setStatus(msg) {
+        statusEl.textContent = msg || "";
+      }
+
+      function updateRangeLabel() {
+        rangeLabel.textContent = "Range: " + fmt(markIn) + " - " + fmt(markOut);
+      }
+
+      function renderTracks() {
+        const dur = Math.max(Number(timeline.duration) || 0, Number(video.duration) || 0, 1);
+        trackClips.innerHTML = "";
+        trackSubs.innerHTML = "";
+
+        const clips = Array.isArray(timeline.clips) ? timeline.clips : [];
+        let cursor = 0;
+        clips.forEach(function (c, idx) {
+          const start = Number(c.start) || 0;
+          const end = Number(c.end) > start ? Number(c.end) : start + (Number(c.duration) || dur / Math.max(1, clips.length));
+          const len = Math.max(0.2, end - start);
+          const div = document.createElement("div");
+          div.className = "block clip";
+          div.style.left = (cursor / dur) * 100 + "%";
+          div.style.width = Math.max(2, (len / dur) * 100) + "%";
+          div.textContent = c.label || "Clip " + (idx + 1);
+          trackClips.appendChild(div);
+          cursor += len;
+        });
+
+        const subs = Array.isArray(timeline.subtitles) ? timeline.subtitles : [];
+        subs.forEach(function (s) {
+          const start = Number(s.start) || 0;
+          const len = Math.max(0.2, (Number(s.end) || start + 1) - start);
+          const div = document.createElement("div");
+          div.className = "block sub";
+          div.style.left = (start / dur) * 100 + "%";
+          div.style.width = Math.max(2, (len / dur) * 100) + "%";
+          div.textContent = s.text || "Subtitle";
+          trackSubs.appendChild(div);
+        });
+
+        const ovls = Array.isArray(timeline.overlays) ? timeline.overlays : [];
+        ovls.forEach(function (o) {
+          const start = Number(o.start) || 0;
+          const len = Math.max(0.2, (Number(o.end) || start + 1) - start);
+          const div = document.createElement("div");
+          div.className = "block ovl";
+          div.style.left = (start / dur) * 100 + "%";
+          div.style.width = Math.max(2, (len / dur) * 100) + "%";
+          div.textContent = o.text || "Overlay";
+          trackSubs.appendChild(div);
+        });
+
+        if (markOut > markIn) {
+          [trackClips, trackSubs].forEach(function (tr) {
+            const band = document.createElement("div");
+            band.className = "range-band";
+            band.style.left = (markIn / dur) * 100 + "%";
+            band.style.width = ((markOut - markIn) / dur) * 100 + "%";
+            tr.appendChild(band);
+          });
+        }
+
+        const ph = document.createElement("div");
+        ph.className = "playhead";
+        ph.style.left = Math.min(100, ((Number(video.currentTime) || 0) / dur) * 100) + "%";
+        trackClips.appendChild(ph.cloneNode());
+        trackSubs.appendChild(ph);
+      }
+
+      function applyState(state) {
+        if (!state) return;
+        if (state.endpoint) endpoint = String(state.endpoint).replace(/\/+$/, "");
+        if (state.health) {
+          const on = Boolean(state.health.online);
+          badgeEl.textContent = on ? "Online" : "Offline";
+          badgeEl.className = "badge " + (on ? "ok" : "err");
+        }
+        if (state.timeline) {
+          timeline = state.timeline;
+          titleEl.textContent = timeline.title || "Video Studio";
+          const clips = Array.isArray(timeline.clips) ? timeline.clips : [];
+          if (clips.length > 0) {
+            const nextSrc = endpoint + "/media?clip=0&t=" + Date.now();
+            if (video.dataset.clipCount !== String(clips.length) || !video.src) {
+              video.src = nextSrc;
+              video.dataset.clipCount = String(clips.length);
+            }
+            video.style.display = "block";
+            emptyState.style.display = "none";
+          } else {
+            video.style.display = "none";
+            emptyState.style.display = "block";
+          }
+        }
+        if (state.last_job) {
+          applyJob(state.last_job);
+        }
+        renderTracks();
+      }
+
+      function applyJob(job) {
+        lastJob = job || {};
+        const running = lastJob.status === "queued" || lastJob.status === "running";
+        btnCancel.style.display = running ? "inline-block" : "none";
+        if (lastJob.job_id) {
+          const pct = Math.round(Number(lastJob.progress) || 0);
+          setStatus("Render " + lastJob.job_id + ": " + (lastJob.status || "queued") + " (" + pct + "%)" + (lastJob.output_path ? " -> " + lastJob.output_path : ""));
+        }
+      }
+
+      function bindSeek(el) {
+        el.addEventListener("click", function (ev) {
+          const rect = el.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+          const dur = Math.max(Number(timeline.duration) || 0, Number(video.duration) || 0, 1);
+          video.currentTime = ratio * dur;
+          renderTracks();
+        });
+      }
+      bindSeek(trackClips);
+      bindSeek(trackSubs);
+      video.addEventListener("timeupdate", renderTracks);
+      video.addEventListener("loadedmetadata", function () {
+        if (!markOut) {
+          markOut = Number(video.duration) || 0;
+          updateRangeLabel();
+        }
+        renderTracks();
+      });
+
+      document.getElementById("btn-in").addEventListener("click", function () {
+        markIn = Number(video.currentTime) || 0;
+        if (markOut < markIn) markOut = markIn;
+        updateRangeLabel();
+        renderTracks();
+      });
+      document.getElementById("btn-out").addEventListener("click", function () {
+        markOut = Number(video.currentTime) || 0;
+        if (markIn > markOut) markIn = markOut;
+        updateRangeLabel();
+        renderTracks();
+      });
+
+      document.getElementById("btn-quote").addEventListener("click", function () {
+        if (!window.scenaBridge) return;
+        const anchor = fmt(markIn) + " - " + fmt(markOut);
+        window.scenaBridge.quote({
+          text: "Timeline selection [" + anchor + "] in " + (timeline.title || "Video Studio"),
+          source: "Video Studio",
+          anchor: anchor,
+        });
+        setStatus("Sent range [" + anchor + "] to composer.");
+      });
+
+      document.getElementById("btn-frame").addEventListener("click", async function () {
+        if (!window.scenaBridge || video.style.display === "none") return;
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.min(1280, video.videoWidth || 640);
+          canvas.height = Math.round((canvas.width * (video.videoHeight || 360)) / Math.max(1, video.videoWidth || 640));
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          await window.scenaBridge.attachMedia(dataUrl, "image/jpeg", "video_frame");
+          setStatus("Attached frame at " + fmt(video.currentTime) + " to composer.");
+        } catch (err) {
+          setStatus("Frame capture failed: " + String(err));
+        }
+      });
+
+      document.getElementById("btn-sync").addEventListener("click", function () {
+        if (window.scenaBridge) window.scenaBridge.action("sync_state", {});
+      });
+      document.getElementById("btn-export").addEventListener("click", function () {
+        if (window.scenaBridge) window.scenaBridge.action("export_mp4", {});
+      });
+      btnCancel.addEventListener("click", function () {
+        if (window.scenaBridge && lastJob.job_id) {
+          window.scenaBridge.action("cancel_render", { job_id: lastJob.job_id });
+        }
+      });
+
+      if (window.scenaBridge) {
+        window.scenaBridge.on(function (evt) {
+          if (!evt) return;
+          if (evt.type === "init" && evt.payload && evt.payload.state) applyState(evt.payload.state);
+          if (evt.type === "state_update" || evt.type === "timeline_updated") applyState(evt.payload);
+          if (evt.type === "render_progress") applyJob(evt.payload);
+          if (evt.type === "seek" && evt.payload && typeof evt.payload.time === "number") {
+            video.currentTime = evt.payload.time;
+            renderTracks();
+          }
+        });
+        window.scenaBridge.ready();
+      }
+    })();
+  </script>
+</body>
+</html>

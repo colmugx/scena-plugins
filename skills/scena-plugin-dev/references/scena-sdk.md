@@ -85,9 +85,12 @@ See [`ui-components.md`](ui-components.md) for all semantic color tokens, text r
 ## `surface` — Surface & WebView Output Helpers
 
 ```ts
-surface.dsl(placement, key, root, { id?, title?, storage_patch? })
-surface.mainMenu(key, root, { id?, title?, storage_patch? })
-surface.rightPane(key, root, { id?, title?, storage_patch? })
+surface.dsl(placement, key, root, { id?, title?, surface_events?, storage_patch? })
+surface.mainMenu(key, root, { id?, title?, surface_events?, storage_patch? })
+surface.rightPane(key, root, { id?, title?, surface_events?, storage_patch? })
+
+// Build a live incremental event pushed to an open plugin EmbeddedAppSurface
+surface.emit(key: string, type: string, payload?: unknown): SurfaceEvent
 
 // Build a WebView open_surface request (requires permissions.webview)
 surface.webview(key, {
@@ -97,13 +100,13 @@ surface.webview(key, {
   initial_state?: Record<string, unknown>;
 })
 
-// Convenience wrapper returning { open_surface, ui?, storage_patch? }
+// Convenience wrapper returning { open_surface, ui?, surface_events?, storage_patch? }
 surface.sidePaneWebView(key, {
-  title?, url?, asset_dir?, initial_state?, ui?, storage_patch?
+  title?, url?, asset_dir?, initial_state?, ui?, surface_events?, storage_patch?
 })
 ```
 
-> **Note:** `open_surface` requests fail closed unless `manifest.json` declares `permissions.webview: { enabled: true, allow_hosts: [...] }`. External `http`/`https` URLs always pass through Scena's 3-choice authorization dialog (`Don't Allow` / `Allow Once` / `Allow While Using`). Local `asset_dir` paths must stay inside the plugin directory (no `..` or escaping symlinks).
+> **Note:** `open_surface` and `surface_events` fail closed unless `manifest.json` declares `permissions.webview: { enabled: true, allow_hosts: [...] }`. Up to `16` events may be emitted per call. External `http`/`https` URLs always pass through Scena's 3-choice authorization dialog (`Don't Allow` / `Allow Once` / `Allow While Using`). Local `asset_dir` paths must stay inside the plugin directory (no `..` or escaping symlinks). Re-opening an already-open `asset_dir` surface preserves its instance and pushes a `state_update` event instead of reloading.
 
 ---
 
@@ -162,10 +165,26 @@ interface HTTPResponse {
 
 ### `tool` (for `contributes.tools`)
 ```ts
-tool.ok(content: string, opts?: { ui?, open_surface?, storage_patch? })
-tool.error(content: string, opts?: { ui?, open_surface?, storage_patch? })
+tool.ok(content: string, opts?: { ui?, open_surface?, surface_events?, attachments?, storage_patch? })
+tool.error(content: string, opts?: { ui?, open_surface?, surface_events?, storage_patch? })
+tool.image(opts: {
+  media_type?: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+  url?: string;         // Allowlisted http/https URL fetched by the Go host (preferred)
+  data_base64?: string; // Raw base64 or data URL (<= 2 MiB decoded)
+  label?: string;
+}): ToolImageAttachment
 ```
 `onAction` and `onLaunch` can also return `tool.error(...)` with `ui` and `storage_patch` — Scena updates the UI card and surfaces `content` as an alarm toast without opening a broken WebView.
+
+**Multimodal attachment limits**: Up to `6` images per tool call, `<= 2 MiB` decoded per image (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, verified by magic bytes). Prefer `url` (validated against `permissions.http.allow` including redirects) so the Go host stages bytes directly into managed media storage without bloating `moejs` memory or HawDB transcripts.
+
+### `window.scenaBridge` (inside `asset_dir` WebViews)
+Embedded pages served from `scena-surface://` automatically receive `window.scenaBridge`:
+- `ready()` — marks frontend ready and flushes queued events (starts with `init`).
+- `on(fn)` — receives `init`, `state_update`, and plugin events emitted via `surface.emit(...)`.
+- `action(actionId, payload, owner?, key?)` — invokes the plugin's `onAction` handler and resolves with `{ ok, content, is_error, ui_updated }`.
+- `quote({ text, source, page?, anchor? })` — inserts a cited blockquote into Scena's active Composer.
+- `attachMedia(dataBase64, mediaType, prefix)` — attaches a captured frame (`<= 2 MiB`) to Scena's active Composer.
 
 ### `hook` (for `contributes.hooks` `PipelineHook` stages)
 ```ts

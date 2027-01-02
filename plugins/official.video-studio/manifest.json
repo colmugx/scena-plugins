@@ -1,0 +1,211 @@
+{
+  "plugin_id": "official.video-studio",
+  "name": "Video Studio",
+  "version": "1.0.0",
+  "author": "Scena",
+  "description": "Video-as-Code editing workbench for Scena with a local FFmpeg/HyperFrames worker, live side-pane timeline preview, frame-to-composer capture, visual frame inspection, and async MP4 export.",
+  "homepage": "https://github.com/colmugx/scena-plugins/tree/main/plugins/official.video-studio",
+  "entry": {
+    "js": {
+      "script_ref": "index.ts",
+      "export_name": "render",
+      "action_export": "onAction",
+      "tool_export": "onTool"
+    }
+  },
+  "permissions": {
+    "projections": ["workspace.info"],
+    "storage": true,
+    "http": {
+      "enabled": true,
+      "allow": [
+        { "host": "127.0.0.1" },
+        { "host": "localhost" }
+      ]
+    },
+    "webview": {
+      "enabled": true
+    }
+  },
+  "contributes": {
+    "surfaces": [
+      {
+        "surface": "launcher",
+        "key": "video_stage",
+        "kind": "webview",
+        "title": "Video Studio",
+        "asset_dir": "assets"
+      },
+      {
+        "surface": "right_pane",
+        "key": "video_panel",
+        "kind": "tree",
+        "title": "Video Studio"
+      }
+    ],
+    "tools": [
+      {
+        "name": "video_status",
+        "description": "Check local video_worker.py health (ffmpeg, ffprobe, hyperframes CLI) and the active timeline summary.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_probe",
+        "description": "Probe a local media file for duration, resolution, FPS, codecs, and optional silence intervals.",
+        "parameters": {
+          "type": "object",
+          "required": ["path"],
+          "properties": {
+            "path": { "type": "string", "description": "Absolute path to a local video or audio file." },
+            "detect_silence": { "type": "boolean", "description": "Run ffmpeg silencedetect to report silence ranges (default: false)." },
+            "noise_db": { "type": "number", "description": "Silence threshold in dB (default: -35)." },
+            "min_silence_sec": { "type": "number", "description": "Minimum silence duration in seconds (default: 0.4)." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_apply_timeline",
+        "description": "Apply a Video-as-Code timeline (clips, subtitles, text overlays, resolution, fps) and push a live timeline_updated event to the open Video Studio stage.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string", "description": "Optional project title." },
+            "width": { "type": "number", "description": "Output width in pixels (default: 1280)." },
+            "height": { "type": "number", "description": "Output height in pixels (default: 720)." },
+            "fps": { "type": "number", "description": "Output frames per second (default: 30)." },
+            "engine": { "type": "string", "enum": ["auto", "ffmpeg", "hyperframes"], "description": "Render engine override." },
+            "clips": {
+              "type": "array",
+              "description": "Ordered video clips to concatenate.",
+              "items": {
+                "type": "object",
+                "required": ["path"],
+                "properties": {
+                  "path": { "type": "string" },
+                  "start": { "type": "number" },
+                  "end": { "type": "number" },
+                  "label": { "type": "string" }
+                }
+              }
+            },
+            "subtitles": {
+              "type": "array",
+              "description": "Timed subtitle cues.",
+              "items": {
+                "type": "object",
+                "required": ["start", "end", "text"],
+                "properties": {
+                  "start": { "type": "number" },
+                  "end": { "type": "number" },
+                  "text": { "type": "string" }
+                }
+              }
+            },
+            "overlays": {
+              "type": "array",
+              "description": "Timed text or HTML overlay cards.",
+              "items": {
+                "type": "object",
+                "required": ["start", "end", "text"],
+                "properties": {
+                  "start": { "type": "number" },
+                  "end": { "type": "number" },
+                  "text": { "type": "string" },
+                  "position": { "type": "string", "enum": ["top", "center", "bottom"] }
+                }
+              }
+            },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_snapshot_frames",
+        "description": "Extract up to 6 composited preview frames from the active timeline and return them as multimodal tool.image attachments for visual inspection (e.g. checking subtitle overlap).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "timestamps": {
+              "type": "array",
+              "items": { "type": "number" },
+              "description": "Explicit timestamps in seconds (max 6). Evenly spaced when omitted."
+            },
+            "count": { "type": "number", "description": "Number of evenly spaced frames when timestamps are omitted (default: 4, max: 6)." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_render",
+        "description": "Submit an async MP4 export job for the active timeline and push render_progress to the Video Studio stage.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "output_path": { "type": "string", "description": "Optional absolute destination .mp4 path." },
+            "quality": { "type": "string", "enum": ["draft", "standard", "high"], "description": "Export quality preset (default: standard)." },
+            "engine": { "type": "string", "enum": ["auto", "ffmpeg", "hyperframes"], "description": "Render engine override." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_render_status",
+        "description": "Poll progress and output path for an async MP4 render job and update the live Video Studio stage.",
+        "parameters": {
+          "type": "object",
+          "required": ["job_id"],
+          "properties": {
+            "job_id": { "type": "string", "description": "Render job ID returned by video_render." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_cancel_render",
+        "description": "Cancel a running async MP4 render job.",
+        "parameters": {
+          "type": "object",
+          "required": ["job_id"],
+          "properties": {
+            "job_id": { "type": "string", "description": "Render job ID to cancel." },
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      },
+      {
+        "name": "video_open_stage",
+        "description": "Verify the local video worker is reachable and open or focus the embedded Video Studio WebView stage in Scena's side pane.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "endpoint": { "type": "string", "description": "Optional local worker URL override." }
+          }
+        }
+      }
+    ],
+    "settings": [
+      {
+        "key": "endpoint",
+        "type": "string",
+        "label": "Local Video Worker URL",
+        "description": "Address of the local video_worker.py (FFmpeg / HyperFrames) service.",
+        "placeholder": "http://127.0.0.1:8788",
+        "default": "http://127.0.0.1:8788"
+      },
+      {
+        "key": "default_engine",
+        "type": "select",
+        "label": "Render Engine",
+        "description": "Preferred render backend when not overridden per timeline or export call.",
+        "options": ["auto", "ffmpeg", "hyperframes"],
+        "default": "auto"
+      }
+    ]
+  }
+}

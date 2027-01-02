@@ -60,6 +60,88 @@
           "sha256": "f520ac8ec442cdd504094ab2cb71fd51c69ba1267f670a464e9d17e550292bb3"
         }
       ]
+    },
+    {
+      "plugin_id": "official.bilibili-study",
+      "name": "Bilibili Study",
+      "version": "1.0.0",
+      "author": "Scena",
+      "description": "Study Bilibili videos with metadata, chapters, WBI-signed CC/AI subtitles, pinned author errata comments, timestamped side-pane player jumps, and optional local ASR/keyframe worker fallback.",
+      "homepage": "https://github.com/colmugx/scena-plugins/tree/main/plugins/official.bilibili-study",
+      "runtime": "js",
+      "slots": [
+        "right_pane/bili_study_panel",
+        "launcher/bili_player"
+      ],
+      "permissions": [
+        "network.http:127.0.0.1",
+        "network.http:aisubtitle.hdslb.com",
+        "network.http:api.bilibili.com",
+        "network.http:b23.tv",
+        "network.http:localhost",
+        "network.http:www.bilibili.com",
+        "plugin.storage",
+        "webview:player.bilibili.com"
+      ],
+      "files": [
+        {
+          "path": "manifest.json",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.bilibili-study/manifest.json",
+          "sha256": "64474c74521bf704b1bebdb95fa451d1f732c650bfa879289821c091e55f2c30"
+        },
+        {
+          "path": "index.ts",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.bilibili-study/index.ts",
+          "sha256": "024391729af594abb97e92ff1286ee485d0444c90bf01cc48ab9781193e2d764"
+        },
+        {
+          "path": "worker/bili_worker.py",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.bilibili-study/worker/bili_worker.py",
+          "sha256": "85a33be4cb34339e0dacc91b1d47140ccc352a27445380844e74f9a439c2f58f"
+        }
+      ]
+    },
+    {
+      "plugin_id": "official.video-studio",
+      "name": "Video Studio",
+      "version": "1.0.0",
+      "author": "Scena",
+      "description": "Video-as-Code editing workbench for Scena with a local FFmpeg/HyperFrames worker, live side-pane timeline preview, frame-to-composer capture, visual frame inspection, and async MP4 export.",
+      "homepage": "https://github.com/colmugx/scena-plugins/tree/main/plugins/official.video-studio",
+      "runtime": "js",
+      "slots": [
+        "launcher/video_stage",
+        "right_pane/video_panel"
+      ],
+      "permissions": [
+        "network.http:127.0.0.1",
+        "network.http:localhost",
+        "plugin.storage",
+        "webview",
+        "workspace.info"
+      ],
+      "files": [
+        {
+          "path": "manifest.json",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.video-studio/manifest.json",
+          "sha256": "eaf5d994bcb6656bbb42574453ec70f6ef0c85bd852fa25ed70d9caaf5955836"
+        },
+        {
+          "path": "index.ts",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.video-studio/index.ts",
+          "sha256": "20115235e67a10b0079fb0a79381b487322968bb8e00e0ce7e706b56a4f19e07"
+        },
+        {
+          "path": "assets/index.html",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.video-studio/assets/index.html",
+          "sha256": "bbbbbe223bcdf8410bf10ee187021a7e1a11675d991aceaafb50524ef605912c"
+        },
+        {
+          "path": "worker/video_worker.py",
+          "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.video-studio/worker/video_worker.py",
+          "sha256": "82e2d52c2c7a1c4af7f855921c09d3a388060ca87ec88e467f1cb87dfc95be72"
+        }
+      ]
     }
   ]
 }

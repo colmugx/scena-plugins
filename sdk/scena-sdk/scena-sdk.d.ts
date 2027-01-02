@@ -245,6 +245,22 @@ declare module "scena-sdk" {
     body: FlexDocument;
   }
 
+  export interface SurfaceEvent {
+    key: string;
+    type: string;
+    payload?: unknown;
+  }
+
+  export interface ToolImageAttachment {
+    kind: "image";
+    media_type?: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+    /** Allowlisted http/https image URL fetched by the Go host (never inside `moejs`). */
+    url?: string;
+    /** Base64 image bytes (or `data:image/...;base64,...`), capped at 2 MiB decoded. */
+    data_base64?: string;
+    label?: string;
+  }
+
   export interface WebViewSurfaceOptions {
     title?: string;
     /** External http/https URL (requires `permissions.webview` + user approval modal). */
@@ -253,6 +269,7 @@ declare module "scena-sdk" {
     asset_dir?: string;
     initial_state?: Record<string, unknown>;
     ui?: PluginUIOutput;
+    surface_events?: SurfaceEvent[];
     storage_patch?: Record<string, unknown>;
   }
 
@@ -270,12 +287,14 @@ declare module "scena-sdk" {
     is_error?: boolean;
     ui?: PluginUIOutput;
     open_surface?: OpenSurfaceRequest;
+    surface_events?: SurfaceEvent[];
     storage_patch?: Record<string, unknown>;
   }
 
   export interface DSLOutputOptions {
     id?: string;
     title?: string;
+    surface_events?: SurfaceEvent[];
     storage_patch?: Record<string, unknown>;
   }
 
@@ -283,18 +302,21 @@ declare module "scena-sdk" {
     dsl(placement: SurfacePlacement, key: string, root: FlexNode, opts?: DSLOutputOptions): SurfaceOutput;
     mainMenu(key: string, root: FlexNode, opts?: DSLOutputOptions): SurfaceOutput;
     rightPane(key: string, root: FlexNode, opts?: DSLOutputOptions): SurfaceOutput;
-    webview(key: string, opts: Omit<WebViewSurfaceOptions, "ui" | "storage_patch">): OpenSurfaceRequest;
+    webview(key: string, opts: Omit<WebViewSurfaceOptions, "ui" | "surface_events" | "storage_patch">): OpenSurfaceRequest;
+    emit(key: string, type: string, payload?: unknown): SurfaceEvent;
     sidePaneWebView(key: string, opts: WebViewSurfaceOptions): SurfaceOutput;
   }>;
 
   export interface ToolOutput extends SurfaceOutput {
     content: string;
     is_error?: boolean;
+    attachments?: ToolImageAttachment[];
   }
 
   export const tool: Readonly<{
     ok(content: string, opts?: Omit<ToolOutput, "content" | "is_error">): ToolOutput;
     error(content: string, opts?: Omit<ToolOutput, "content" | "is_error">): ToolOutput;
+    image(opts: Omit<ToolImageAttachment, "kind">): ToolImageAttachment;
   }>;
 
   export interface HookOutput extends SurfaceOutput {
