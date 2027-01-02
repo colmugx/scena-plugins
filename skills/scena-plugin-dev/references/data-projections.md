@@ -1,6 +1,6 @@
 # Data Projections, Surfaces, Tools, Hooks, Settings & Storage Reference
 
-This reference mirrors Scena's host injection code (`pod_host/plugin_host.go`, `pod_host/plugin_sys.go`, `pod_host/plugin_http.go`, `pod_host/scena_sdk.go`, `client/plugins_runtime.go`, `client/plugins_webview_auth.go`).
+This reference documents Scena's plugin host contract and injected payload shapes.
 
 ---
 
@@ -59,11 +59,11 @@ interface TurnHookInput extends BasePluginInput {
 
 - `render` / `onAction` / `onLaunch` (`SurfaceOutput`):
   ```ts
-  { content?: string; is_error?: boolean; ui?: PluginUIOutput; open_surface?: OpenSurfaceRequest; storage_patch?: Record<string, unknown> }
+  { content?: string; is_error?: boolean; ui?: PluginUIOutput; open_surface?: OpenSurfaceRequest; surface_events?: SurfaceEvent[]; storage_patch?: Record<string, unknown> }
   ```
 - `onTool` (`ToolOutput`):
   ```ts
-  { content: string; is_error?: boolean; ui?: PluginUIOutput; open_surface?: OpenSurfaceRequest; storage_patch?: Record<string, unknown> }
+  { content: string; is_error?: boolean; ui?: PluginUIOutput; open_surface?: OpenSurfaceRequest; surface_events?: SurfaceEvent[]; attachments?: ToolImageAttachment[]; storage_patch?: Record<string, unknown> }
   ```
 - Hooks (`HookOutput`):
   ```ts
@@ -75,6 +75,7 @@ interface TurnHookInput extends BasePluginInput {
     abort_reason?: string;
     ui?: PluginUIOutput;
     open_surface?: OpenSurfaceRequest;
+    surface_events?: SurfaceEvent[];
     storage_patch?: Record<string, unknown>;
   }
   ```
@@ -137,13 +138,14 @@ Each call returns at most **one** `ui` object (plus optional `open_surface` and 
 
 ## User Settings (`contributes.settings`)
 
-Settings appear automatically in **Settings › Plugins**, persist in `gokv/bbolt`, and trigger an immediate plugin re-render on edit.
+Settings appear automatically in **Settings › Plugins**, persist in Scena's local plugin preferences, and trigger an immediate plugin re-render on edit.
 
 | `type` | Supported Fields | Injected Value Type |
 | :--- | :--- | :--- |
 | `"boolean"` | `key`, `label`, `description?`, `default?: boolean` | `boolean` |
 | `"select"` | `key`, `label`, `description?`, `options: string[]`, `default?: string` | `string` |
 | `"string"` | `key`, `label`, `description?`, `placeholder?`, `default?: string` | `string` |
+| `"secret"` | `key`, `label`, `description?`, `placeholder?`, `default?: string` | `string` (password-masked input with Clear button) |
 | `"number"` | `key`, `label`, `description?`, `default?: number`, `min?`, `max?`, `step?` | `number` |
 
 Only keys declared in `contributes.settings` are passed in `input.settings`; saved values override defaults, and non-declared keys are stripped.

@@ -92,7 +92,7 @@
         {
           "path": "index.ts",
           "url": "https://raw.githubusercontent.com/colmugx/scena-plugins/main/plugins/official.bilibili-study/index.ts",
-          "sha256": "024391729af594abb97e92ff1286ee485d0444c90bf01cc48ab9781193e2d764"
+          "sha256": "463cd171f1e5d1f7ce4687b819dc6531aad9873edbb4b5287386e7f6cfd6603d"
         },
         {
           "path": "worker/bili_worker.py",

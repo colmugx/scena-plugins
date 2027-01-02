@@ -94,7 +94,7 @@ function formatTimestamp(sec: number): string {
   return `${pad2(m)}:${pad2(rem)}`;
 }
 
-// --- Pure JS UTF-8 + RFC 1321 MD5 (no Node/Web crypto globals in moejs) ---
+// --- Pure JS UTF-8 + RFC 1321 MD5 (no Node/Web crypto globals in sandboxed JS runtime) ---
 
 function utf8Bytes(input: string): number[] {
   const bytes: number[] = [];

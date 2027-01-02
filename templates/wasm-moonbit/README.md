@@ -1,13 +1,14 @@
-# MoonBit WebAssembly Plugin Template
+# WebAssembly Plugin Template (Experimental)
 
-Starter template for Scena plugins compiled to `.wasm` via MoonBit (`moon build --target wasm --release`) and executed inside `fuwabox` WAMR.
+Starter template for Scena plugins compiled to `.wasm` via MoonBit. WebAssembly plugin execution is reserved for a future Scena release; use JS/TS plugins today.
 
-- **Import**: `(import "fuwabox" "host_call" (func (param i32 i32 i32 i32 i32) (result i32)))`
-- **Opcodes**: `70` (`OP_PLUGIN_GET_INPUT`), `71` (`OP_PLUGIN_SET_OUTPUT`)
-- **UI**: Baskit-style ADT lowered to `scena_ui:tree@1` JSON.
+<details>
+<summary>Draft ABI &amp; Build</summary>
 
-## Build
+- **Opcodes**: `70` (get input), `71` (set output)
+- **Build**:
+  ```bash
+  moon build --target wasm --release
+  ```
 
-```bash
-moon build --target wasm --release
-```
+</details>

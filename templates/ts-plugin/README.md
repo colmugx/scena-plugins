@@ -1,8 +1,8 @@
 # TypeScript Plugin Template
 
-Minimal zero-dependency Scena plugin written in TypeScript using `scena_ui:tree@1` Flex layout and isolated plugin storage (`plugin.storage`).
+Minimal Scena plugin starter authored in TypeScript using `scena_ui:tree@1` layout and isolated plugin storage (`plugin.storage`).
 
-## Build
+## Usage
 
 ```bash
 bun run build

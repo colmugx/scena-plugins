@@ -3,7 +3,7 @@
  * `"scena-sdk"`.
  *
  * Do NOT install this package from npm — Scena injects `"scena-sdk"` inside
- * its sandboxed `moejs` runtime and rejects all other external imports.
+ * its sandboxed JS/TS runtime and rejects all other external imports.
  */
 declare module "scena-sdk" {
   export const SDK_VERSION: "1.0.0";
@@ -254,7 +254,7 @@ declare module "scena-sdk" {
   export interface ToolImageAttachment {
     kind: "image";
     media_type?: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
-    /** Allowlisted http/https image URL fetched by the Go host (never inside `moejs`). */
+    /** Allowlisted http/https image URL fetched by the Scena host (never inside the plugin sandbox). */
     url?: string;
     /** Base64 image bytes (or `data:image/...;base64,...`), capped at 2 MiB decoded. */
     data_base64?: string;

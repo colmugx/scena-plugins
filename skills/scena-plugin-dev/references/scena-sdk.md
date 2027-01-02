@@ -1,6 +1,6 @@
 # `scena-sdk` Shadow Module Reference
 
-`"scena-sdk"` is Scena's **host-injected shadow ES module** provided directly inside the sandboxed `moejs` runtime (`pod_host/scena_sdk.go`). It is **never** published to npm, mooncakes, or luarocks.
+`"scena-sdk"` is Scena's **host-injected shadow ES module** provided directly inside its sandboxed JS/TS runtime. It is **never** published to npm, mooncakes, or luarocks.
 
 - Any `import` from a specifier other than `"scena-sdk"` is **rejected fail-closed** at load time.
 - TypeScript definitions live in [`../../../sdk/scena-sdk/scena-sdk.d.ts`](../../../sdk/scena-sdk/scena-sdk.d.ts).
@@ -176,7 +176,7 @@ tool.image(opts: {
 ```
 `onAction` and `onLaunch` can also return `tool.error(...)` with `ui` and `storage_patch` — Scena updates the UI card and surfaces `content` as an alarm toast without opening a broken WebView.
 
-**Multimodal attachment limits**: Up to `6` images per tool call, `<= 2 MiB` decoded per image (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, verified by magic bytes). Prefer `url` (validated against `permissions.http.allow` including redirects) so the Go host stages bytes directly into managed media storage without bloating `moejs` memory or HawDB transcripts.
+**Multimodal attachment limits**: Up to `6` images per tool call, `<= 2 MiB` decoded per image (`image/png`, `image/jpeg`, `image/webp`, `image/gif`, verified by magic bytes). Prefer `url` (validated against `permissions.http.allow` including redirects) so the host stages bytes directly into managed media storage without bloating plugin sandbox memory or persisted transcripts.
 
 ### `window.scenaBridge` (inside `asset_dir` WebViews)
 Embedded pages served from `scena-surface://` automatically receive `window.scenaBridge`:
