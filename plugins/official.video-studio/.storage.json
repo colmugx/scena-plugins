@@ -1,1 +1,0 @@
-{"health":{"checked":true,"endpoint":"http://127.0.0.1:62296","ffmpeg":true,"ffprobe":true,"hyperframes":false,"online":true},"last_job":{},"timeline":{"clips":[{"end":12.5,"label":"a.mp4","path":"/tmp/a.mp4","start":0}],"duration":12.5,"fps":30,"height":720,"overlays":[],"subtitles":[{"end":3,"start":1,"text":"Hello"}],"title":"Demo Cut","width":1280}}
